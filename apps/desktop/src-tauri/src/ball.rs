@@ -732,6 +732,21 @@ fn show(app: &AppHandle) {
         crate::place::curtain(app, true);
         let _ = w.show();
         let _ = w.set_focus();
+        // La primera vez, X11 puede ignorarlo porque la ventana aún no aparece. Sin haber tenido el
+        // foco no lo pierde, y un clic afuera no cerraría el panel.
+        #[cfg(target_os = "linux")]
+        if !crate::place::layered() {
+            let w = w.clone();
+            std::thread::spawn(move || {
+                for _ in 0..10 {
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                    if !w.is_visible().unwrap_or(false) || w.is_focused().unwrap_or(true) {
+                        break;
+                    }
+                    let _ = w.set_focus();
+                }
+            });
+        }
         let _ = app.emit_to(BALL, "panel", true);
     }
 }
