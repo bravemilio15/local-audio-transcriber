@@ -16,7 +16,6 @@ pub struct Voice {
     last: Option<Instant>,
 }
 
-
 impl Voice {
     pub fn push(&mut self, pcm: impl IntoIterator<Item = f32>, now: Instant) {
         self.waiting.extend(pcm);
