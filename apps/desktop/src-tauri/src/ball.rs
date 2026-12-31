@@ -143,6 +143,28 @@ pub struct View {
     detail: String,
 }
 
+/// Con qué fuerza la mueve la mano hacia los lados, en unidades lógicas por segundo.
+///
+/// Al soltarla la mano ya va frenando, y el aviso tarda unos milisegundos en llegar: por eso
+/// se recuerda por un momento la mayor velocidad.
+#[derive(Default)]
+struct Hand {
+    x: Option<f64>,
+    now: f64,
+    peak: f64,
+}
+
+impl Hand {
+    fn follow(&mut self, x: f64, dt: f64) {
+        let speed = (x - self.x.replace(x).unwrap_or(x)) / dt;
+        self.now += (speed - self.now) * (1.0 - (-dt * 40.0).exp());
+        self.peak *= (-dt * 6.0).exp();
+        if self.now.abs() > self.peak.abs() {
+            self.peak = self.now;
+        }
+    }
+}
+
 /// La pared a la que está pegada, o de la que se acaba de desprender.
 struct Wall {
     side: f64,
@@ -181,6 +203,7 @@ struct Inner {
     hover: bool,
     hidden: bool,
     speed: Point,
+    hand: Hand,
     wall: Option<Wall>,
     /// Oculta hasta que se vuelva a abrir la app.
     away: bool,
@@ -301,6 +324,7 @@ fn step(app: &AppHandle, dt: f64) -> Duration {
 
     if let (Some(c), Some(grip)) = (cursor, s.held) {
         s.to = (c.0 - grip.0, c.1 - grip.1);
+        s.hand.follow(c.0 / screen.scale, dt);
     }
     let away = cursor.map_or(f64::MAX, |c| (c.0 - s.at.0).hypot(c.1 - s.at.1) / screen.scale);
     s.hover = s.held.is_some() || away < RADIUS + if s.hover { 8.0 } else { 3.0 };
@@ -524,6 +548,7 @@ pub fn ball_grab(app: AppHandle, x: f64, y: f64) {
     let mut s = state(&app);
     let scale = screen_of(s.at, &s.screens).map_or(1.0, |m| m.scale);
     s.held = Some((x * scale, y * scale));
+    s.hand = Hand::default();
     if s.wall.as_ref().is_some_and(|w| w.coming) {
         s.wall = None;
     }
@@ -541,7 +566,7 @@ pub fn ball_drop(app: AppHandle) {
             if s.wall.as_ref().is_some_and(|w| w.stuck) {
                 // No la jalaron lo suficiente: vuelve a la pared.
                 s.to = (s.to.0, screen.inside(s.to).1);
-            } else if let Some(side) = screen.hit(s.to, s.speed.0, &s.screens) {
+            } else if let Some(side) = screen.hit(s.to, s.hand.peak, &s.screens) {
                 s.wall = Some(Wall::new(side, false));
                 let wall = if side < 0.0 { screen.x } else { screen.x + screen.w };
                 s.to = (wall - side * STUCK * screen.scale, screen.inside(s.to).1);
@@ -730,6 +755,18 @@ mod tests {
         assert_eq!(LEFT.hit((1900.0, 500.0), 0.0, &one), Some(1.0));
         assert_eq!(LEFT.hit((1900.0, 500.0), 5000.0, &[LEFT, RIGHT]), None, "ahí sigue la otra pantalla");
         assert_eq!(RIGHT.hit((4480.0 - 30.0, 500.0), 0.0, &[LEFT, RIGHT]), Some(1.0));
+    }
+
+    #[test]
+    fn recuerda_el_impulso_de_la_mano() {
+        let go = |step: f64| {
+            let mut h = Hand::default();
+            (0..20).for_each(|i| h.follow(i as f64 * step, 0.007));
+            (0..10).for_each(|_| h.follow(19.0 * step, 0.007)); // frena antes de soltarla
+            h.peak
+        };
+        assert!(go(20.0) > THROWN && go(-20.0) < -THROWN);
+        assert!(go(4.0) < THROWN, "llevada con calma no cuenta");
     }
 
     #[test]
