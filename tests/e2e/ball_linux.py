@@ -45,7 +45,7 @@ def click(x, y, button=LEFT):
     mouse.press(False, button)
 
 
-def drag(start, end, seconds, pause=0.3):
+def drag(start, end, seconds, pause=0.3, check=None):
     mouse.move(*start)
     time.sleep(0.2)
     mouse.press(True)
@@ -54,6 +54,8 @@ def drag(start, end, seconds, pause=0.3):
         mouse.move(*(a + (b - a) * i / steps for a, b in zip(start, end)))
         time.sleep(seconds / steps)
     time.sleep(pause)
+    if check:
+        check()
     mouse.press(False)
 
 
@@ -157,7 +159,22 @@ def main():
 
         if not X11:
             # Hacia la otra pantalla, que tiene otra escala.
-            drag(free, (2300, 600), 1)
+            def edge():
+                shot("7-cruzando")
+                near(ball(), (1707, 560), 40)
+
+            def across():
+                shot("7-en-la-mano")
+                near(ball(), (2300, 600), 30)
+
+            # En la mano no se pierde de vista: ni a medio cruzar ni del otro lado.
+            drag(free, (1000, 540), 0.5)
+            time.sleep(1)
+            drag(ball(), (1707, 560), 0.8, pause=0.8, check=edge)
+            time.sleep(1)
+            drag(ball(), (1000, 540), 0.8)
+            time.sleep(1.2)
+            drag(ball(), (2300, 600), 1, check=across)
             time.sleep(1.2)
             shot("7-otra-pantalla")
             near(ball(), (2300, 600), 30)

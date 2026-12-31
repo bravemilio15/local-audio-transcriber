@@ -18,6 +18,8 @@ use std::{
 use gtk::{cairo, gdk, glib, prelude::*};
 use tauri::{AppHandle, Manager};
 
+use webkit2gtk::{SnapshotOptions, SnapshotRegion, WebView, WebViewExt};
+
 use crate::ball::{BALL, CENTER, PANEL, Point, REACH, Screen};
 
 /// Lo que tarda el escritorio en mostrar la bolita en el lugar que se le pidió. El cursor llega
@@ -86,8 +88,7 @@ struct Tracked {
     layered: bool,
     /// Esquina de la ventana de la bolita, con la hora en que se pidió cada lugar.
     corners: VecDeque<(Instant, Point)>,
-    /// La esquina cuando apretaron el botón. Casi todos los escritorios miden desde ahí hasta que
-    /// lo sueltan, aunque la bolita se mueva; KDE mide desde donde se ve.
+    /// La esquina cuando apretaron el botón, que no cambia hasta que lo sueltan.
     pressed: Option<Point>,
     /// Pantalla a la que pertenece la capa.
     screen: Option<Screen>,
@@ -175,12 +176,26 @@ pub fn dress(app: &AppHandle, label: &'static str, size: (f64, f64)) {
         let shape = |w: &gtk::ApplicationWindow| w.input_shape_combine_region(Some(&circle()));
         gtk.connect_realize(shape);
         shape(&gtk);
-        let _ = window.with_webview(|v| watch(v.inner().upcast_ref()));
+        // Se borra después de que la página dibuje: si no dibujara, dejaría de moverse.
+        gtk.connect_local("draw", true, |args| {
+            if MIRROR.with_borrow(|m| m.away)
+                && let Ok(c) = args[1].get::<cairo::Context>()
+            {
+                c.set_operator(cairo::Operator::Clear);
+                let _ = c.paint();
+            }
+            Some(false.to_value())
+        });
+        let _ = window.with_webview(|v| {
+            watch(v.inner().upcast_ref());
+            MIRROR.with_borrow_mut(|m| {
+                *m = Mirror {
+                    view: Some(v.inner()),
+                    ..Mirror::default()
+                };
+            });
+        });
     });
-}
-
-fn kde() -> bool {
-    std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|d| d.contains("KDE"))
 }
 
 fn circle() -> cairo::Region {
@@ -210,7 +225,8 @@ fn watch(view: &gtk::Widget) {
         glib::Propagation::Proceed
     });
     view.connect_button_press_event(|_, _| {
-        tracked(|t| t.pressed = corner_seen(&t.corners, Instant::now()).filter(|_| !kde()));
+        photograph();
+        tracked(|t| t.pressed = corner_seen(&t.corners, Instant::now()));
         glib::Propagation::Proceed
     });
     view.connect_button_release_event(move |v, e| {
@@ -265,27 +281,29 @@ fn monitor(s: &Screen) -> Option<gdk::Monitor> {
     })
 }
 
-/// Lleva la ventana a `corner`, en la pantalla `screen`. Con la bolita en la mano no se cambia de
-/// pantalla, porque eso la haría soltarse.
+/// Lleva la ventana a `corner`, en la pantalla `screen`. A la bolita agarrada la reemplazan copias:
+/// ver [`Mirror`].
 pub fn put(app: &AppHandle, label: &'static str, corner: Point, screen: Screen, held: bool) {
-    let screen = if label == BALL {
+    if label == BALL && !held {
         tracked(|t| {
-            let of = t.screen.filter(|_| held).unwrap_or(screen);
             t.corners.push_back((Instant::now(), corner));
             while t.corners.len() > 40 {
                 t.corners.pop_front();
             }
-            of
-        })
-    } else {
-        screen
-    };
+        });
+    }
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         let (Some(l), Some(window)) = (layers(), handle.get_webview_window(label)) else {
             return;
         };
         let Ok(gtk) = window.gtk_window() else { return };
+        if label == BALL {
+            mirror(l, corner, (gtk.allocated_width(), gtk.allocated_height()), held);
+            if held {
+                return;
+            }
+        }
         let w = gtk.as_ptr().cast();
         let changed = label != BALL || tracked(|t| t.screen.replace(screen) != Some(screen));
         // SAFETY: como en `dress`.
@@ -297,6 +315,162 @@ pub fn put(app: &AppHandle, label: &'static str, corner: Point, screen: Screen, 
             (l.margin)(w, TOP, (corner.1 - screen.y).round() as c_int);
         }
     });
+}
+
+/// Mientras la llevan en la mano, la bolita verdadera se queda quieta e invisible donde la agarraron
+/// y lo que se mueve es una copia en cada pantalla que toca, dibujada con fotos de ella.
+///
+/// Así se la ve pasar de una pantalla a otra, que con una sola ventana no se puede sin soltarla. Y
+/// el cursor se mide desde un punto fijo: algunos escritorios lo miden desde donde la agarraron y
+/// otros, como COSMIC, desde donde está en cada momento.
+#[derive(Default)]
+struct Mirror {
+    view: Option<WebView>,
+    photo: Option<cairo::ImageSurface>,
+    asked: bool,
+    copies: Vec<(gdk::Monitor, gtk::Window)>,
+    /// La verdadera no se dibuja.
+    away: bool,
+    /// Cuenta las veces que la soltaron, para que un aviso viejo no quite copias nuevas.
+    drops: u32,
+}
+
+thread_local! {
+    static MIRROR: RefCell<Mirror> = RefCell::default();
+}
+
+/// Lo que tarda la verdadera en reaparecer: hasta entonces siguen las copias.
+const ARRIVES: Duration = Duration::from_millis(200);
+
+fn mirror(l: &Layers, corner: Point, size: (i32, i32), held: bool) {
+    let area = gdk::Rectangle::new(corner.0.round() as i32, corner.1.round() as i32, size.0, size.1);
+    let missing: Vec<gdk::Monitor> = MIRROR.with_borrow_mut(|m| {
+        for (monitor, copy) in &m.copies {
+            place_copy(l, copy, &area, monitor);
+        }
+        let Some(display) = gdk::Display::default().filter(|_| held && m.photo.is_some()) else {
+            return vec![];
+        };
+        // La que ya no toca su pantalla se va; la que falta se crea.
+        m.copies.retain(|(monitor, copy)| {
+            let stays = monitor.geometry().intersect(&area).is_some();
+            if !stays {
+                // SAFETY: nadie más la usa.
+                unsafe { copy.destroy() };
+            }
+            stays
+        });
+        (0..display.n_monitors())
+            .filter_map(|i| display.monitor(i))
+            .filter(|n| n.geometry().intersect(&area).is_some() && m.copies.iter().all(|c| c.0 != *n))
+            .collect()
+    });
+    for monitor in missing {
+        let copy = copy_on(l, &area, &monitor);
+        MIRROR.with_borrow_mut(|m| m.copies.push((monitor, copy)));
+        photograph();
+    }
+    if !held && MIRROR.with_borrow(|m| m.away) {
+        hide(false);
+        let drops = MIRROR.with_borrow_mut(|m| {
+            m.drops += 1;
+            m.drops
+        });
+        glib::timeout_add_local_once(ARRIVES, move || {
+            // Si la volvieron a agarrar, las copias siguen haciendo falta.
+            let old = MIRROR.with_borrow_mut(|m| if m.away || m.drops != drops { vec![] } else { std::mem::take(&mut m.copies) });
+            for (_, copy) in old {
+                // SAFETY: nadie más la usa.
+                unsafe { copy.destroy() };
+            }
+        });
+    }
+}
+
+/// Deja de dibujar la verdadera, o vuelve a hacerlo.
+fn hide(away: bool) {
+    let view = MIRROR.with_borrow_mut(|m| {
+        m.away = away;
+        m.view.clone()
+    });
+    if let Some(window) = view.and_then(|v| v.toplevel()) {
+        window.queue_draw();
+    }
+}
+
+fn copy_on(l: &Layers, area: &gdk::Rectangle, monitor: &gdk::Monitor) -> gtk::Window {
+    let copy = gtk::Window::new(gtk::WindowType::Toplevel);
+    copy.set_app_paintable(true);
+    copy.set_visual(gdk::Screen::default().and_then(|s| s.rgba_visual()).as_ref());
+    copy.set_size_request(area.width(), area.height());
+    let w = copy.as_ptr().cast();
+    // SAFETY: como en `dress`.
+    unsafe {
+        (l.init)(w);
+        (l.layer)(w, ABOVE_ALL);
+        (l.monitor)(w, monitor.as_ptr().cast());
+        (l.zone)(w, -1);
+        (l.anchor)(w, LEFT, 1);
+        (l.anchor)(w, TOP, 1);
+    }
+    place_copy(l, &copy, area, monitor);
+    copy.input_shape_combine_region(Some(&cairo::Region::create()));
+    copy.connect_draw(|_, c| {
+        c.set_operator(cairo::Operator::Source);
+        let first = MIRROR.with_borrow(|m| {
+            match &m.photo {
+                Some(photo) => _ = c.set_source_surface(photo, 0.0, 0.0),
+                None => c.set_source_rgba(0.0, 0.0, 0.0, 0.0),
+            }
+            !m.away
+        });
+        let _ = c.paint();
+        // Con la copia a la vista, ya se puede esconder la verdadera.
+        if first && tracked(|t| t.pressed.is_some()) {
+            glib::idle_add_local_once(|| hide(true));
+        }
+        glib::Propagation::Stop
+    });
+    copy.show();
+    copy
+}
+
+fn place_copy(l: &Layers, copy: &gtk::Window, area: &gdk::Rectangle, monitor: &gdk::Monitor) {
+    let (w, at) = (copy.as_ptr().cast(), monitor.geometry());
+    // SAFETY: como en `dress`.
+    unsafe {
+        (l.margin)(w, LEFT, area.x() - at.x());
+        (l.margin)(w, TOP, area.y() - at.y());
+    }
+}
+
+/// Pide una foto de la bolita, y otra al llegar mientras haya copias a la vista.
+fn photograph() {
+    let view = MIRROR.with_borrow_mut(|m| if std::mem::replace(&mut m.asked, true) { None } else { m.view.clone() });
+    let Some(view) = view else { return };
+    view.snapshot(
+        SnapshotRegion::Visible,
+        SnapshotOptions::TRANSPARENT_BACKGROUND,
+        gtk::gio::Cancellable::NONE,
+        |photo| {
+            let again = MIRROR.with_borrow_mut(|m| {
+                m.asked = false;
+                // Viene en píxeles, sin decir cuántos hay por unidad.
+                if let (Some(photo), Some(view)) = (photo.ok().and_then(|p| cairo::ImageSurface::try_from(p).ok()), &m.view) {
+                    let k = photo.width() as f64 / view.allocated_width().max(1) as f64;
+                    photo.set_device_scale(k, k);
+                    m.photo = Some(photo);
+                }
+                for (_, copy) in &m.copies {
+                    copy.queue_draw();
+                }
+                !m.copies.is_empty()
+            });
+            if again {
+                glib::timeout_add_local_once(Duration::from_millis(8), photograph);
+            }
+        },
+    );
 }
 
 /// El panel mide lo que su contenido.
