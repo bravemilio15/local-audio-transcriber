@@ -110,6 +110,8 @@ def floating(shots, sound):
     noise = subprocess.Popen(["powershell", "-NoProfile", "-Command", f"$p = New-Object Media.SoundPlayer '{sound.resolve()}'; $p.PlayLooping(); Start-Sleep 400"])
     try:
         click("Capturar")
+        wait("Powershell", 20)
+        time.sleep(2)
         click("Powershell")
         click("Empezar a transcribir")
         click("Entendido")  # el recordatorio, solo la primera vez
@@ -231,6 +233,7 @@ def main():
         shutil.copytree(models, DATA / "models", dirs_exist_ok=True)
         app = launch(log)
         wait("¿Qué quieres transcribir?", 90)
+        time.sleep(3)  # la lista termina de llegar y mueve los botones
         click("Un audio o video")
         click("Elegir un archivo")
         wait("Elegir audios o videos", 30)
