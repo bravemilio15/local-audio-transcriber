@@ -142,10 +142,10 @@ def leer_audio(origen) -> np.ndarray:
 
     trozos = []
     with av.open(origen if hasattr(origen, "read") else str(origen)) as c:
-        conv = av.AudioResampler(format="flt", layout="mono", rate=HZ)
+        conv = av.AudioResampler(format="fltp", rate=HZ)
         for cuadro in c.decode(audio=0):
-            trozos += [x.to_ndarray().reshape(-1) for x in conv.resample(cuadro)]
-        trozos += [x.to_ndarray().reshape(-1) for x in conv.resample(None)]
+            trozos += [x.to_ndarray().mean(axis=0) for x in conv.resample(cuadro)]  # promedio: sin saturar
+        trozos += [x.to_ndarray().mean(axis=0) for x in conv.resample(None)]
     return np.concatenate(trozos).astype(np.float32) if trozos else np.zeros(0, np.float32)
 
 

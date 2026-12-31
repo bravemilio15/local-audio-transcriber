@@ -3,3 +3,4 @@ numpy>=2
 av>=14
 pycaw==20260927; sys_platform == "win32"
 sounddevice>=0.5; sys_platform == "win32"
+proc-tap==1.1.1; sys_platform == "win32"

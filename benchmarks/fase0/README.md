@@ -11,7 +11,7 @@ Comprueba en una PC con Windows, antes de escribir la app, que lo elegido funcio
 | ¿Separa personas? | Cuántas detecta en una entrevista y en una mezcla de ocho voces |
 | ¿Ve Discord y Chrome? | Apps con audio y micrófonos que muestra Windows |
 
-No graba ni envía nada. Solo descarga modelos y audios de prueba.
+No envía nada. Descarga modelos y audios de prueba, y solo escucha una aplicación si se usa `vivo`.
 
 ## Uso
 
@@ -33,6 +33,17 @@ powershell -ExecutionPolicy Bypass -File .\fase0.ps1
 | `--frases 150` | Más frases, resultado más confiable |
 
 Conviene ejecutarlo dos veces: con el juego cerrado y con el juego abierto. Los resultados quedan en `resultados/`, en `.md` y `.json`. Si se corta una descarga, al repetir continúa donde quedó.
+
+## En vivo
+
+Escucha una sola aplicación y muestra el texto, por ejemplo un directo en Edge con un juego abierto:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\fase0.ps1 vivo --app msedge
+powershell -ExecutionPolicy Bypass -File .\fase0.ps1 vivo --app msedge --segundos 120 --modelos nano cohere
+```
+
+El audio se descarta al terminar; con `--guardar` queda en `datos/`. El texto queda en `resultados/`. Ninguna de las dos carpetas se sube al repositorio.
 
 ## Audios
 

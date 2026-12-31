@@ -3,6 +3,7 @@
 #       .\fase0.ps1
 #       .\fase0.ps1 --modelos cohere nano qwen
 #       .\fase0.ps1 --motor cuda
+#       .\fase0.ps1 vivo --app msedge
 $ErrorActionPreference = 'Stop'
 $carpeta = $PSScriptRoot
 $python = Join-Path $carpeta '.venv\Scripts\python.exe'
@@ -23,5 +24,11 @@ if ($args -contains 'cuda') { $paquetes += 'transcribe-cpp[cu12]==0.6.0' }
 & $python -m pip install --quiet --disable-pip-version-check @paquetes
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-& $python (Join-Path $carpeta 'fase0.py') @args
+$programa = 'fase0.py'
+$opciones = @($args)
+if ($args.Count -gt 0 -and $args[0] -eq 'vivo') {
+    $programa = 'vivo.py'
+    $opciones = @($args | Select-Object -Skip 1)
+}
+& $python (Join-Path $carpeta $programa) @opciones
 exit $LASTEXITCODE

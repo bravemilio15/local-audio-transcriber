@@ -40,6 +40,7 @@ def test_leer_audio_pasa_a_16k_mono(tmp_path):
     assert abs(len(pcm) / fase0.HZ - 2) < 0.05
     frecuencia = np.argmax(np.abs(np.fft.rfft(pcm))) * fase0.HZ / len(pcm)
     assert abs(frecuencia - 440) < 2
+    assert 0.35 < np.abs(pcm).max() < 0.45
 
 
 @pytest.fixture
