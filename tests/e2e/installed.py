@@ -195,7 +195,6 @@ def reader(shots, video):
     assert at > 3
     click("Velocidad")
     wait("Velocidad 1.5", 5)
-    click("Pausar")
 
     launch(subprocess.DEVNULL, video.resolve()).wait(30)
     wait("Guardado", 90)
