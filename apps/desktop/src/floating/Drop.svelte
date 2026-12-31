@@ -55,6 +55,7 @@
   const CYCLE = 18;
   /** En reposo casi nada cambia: basta con pocos cuadros por segundo. */
   const SLOW = 90;
+  const GENTLE = 26;
 
   const clamp = (v: number) => Math.max(0, Math.min(1, v));
   const soft = (v: number) => v * v * (3 - 2 * v);
@@ -133,7 +134,9 @@
 
     const settled = level >= 1 && speed < 2 && waves === (look.waves ? 1 : 0) && form.every((v, i) => Math.abs(v - look.form[i]!) < 0.003) && loose > 0.5 && Math.abs(hit) < 0.004 && Math.abs(hitSpeed) < 0.05;
     if (calm.matches) return settled ? null : 16;
-    if (mood !== 'rest' || !settled) return 0;
+    // Quieta en su lugar basta con la mitad de los cuadros: lo que se mueve es la luz y las ondas.
+    if (!settled) return speed < 2 && loose > 0.5 && Math.abs(hitSpeed) < 0.05 && level >= 1 ? GENTLE : 0;
+    if (mood !== 'rest') return GENTLE;
     if (wall?.stuck) return null; // pegada y sin nadie cerca, no se mueve nada
     return Math.min(SLOW, Math.max(0, CYCLE - 2.4 - turn) * 1000 + 1);
   }
@@ -402,7 +405,8 @@
     drawn = t;
     const next = move(dt);
     draw();
-    if (next === 0) request();
+    // Con una pausa, para no despertar en cada cuadro de una pantalla de 165 Hz.
+    if (next === 0) timer = window.setTimeout(request, 8);
     else if (next !== null) timer = window.setTimeout(request, next);
   }
   function request() {
