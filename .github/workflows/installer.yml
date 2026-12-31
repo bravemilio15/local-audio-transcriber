@@ -77,18 +77,24 @@ jobs:
           curl -sSLo es.wav https://raw.githubusercontent.com/handy-computer/transcribe.cpp/fcdf11c/samples/fleurs-es.wav
           C:/t/release/transcriber-cli.exe es.wav --ligero --modelos modelos --motor "$dir/transcriber-engine.exe" --srt | tee salida.srt
           grep -q -- "-->" salida.srt
+      - name: Tarjeta de sonido virtual
+        uses: LABSN/sound-ci-helpers@55846af113d30a2e6aa99be178b41a59ea92c759
       - name: Usar la app instalada
         shell: bash
         run: |
           pip install --quiet pywinauto==0.6.9 pillow
-          PYTHONUTF8=1 python tests/e2e/installed.py modelos es.wav ventana.png
+          mkdir -p capturas
+          CAPTURAS_EN_REGISTRO=1 PYTHONUTF8=1 python tests/e2e/installed.py modelos es.wav capturas/ventana.png
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: instalador
-          path: |
-            Transcriptor-local-setup.exe
-            ventana.png
+          path: Transcriptor-local-setup.exe
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: capturas
+          path: capturas
       - name: Publicar la version
         if: startsWith(github.ref, 'refs/tags/v')
         env:

@@ -5,9 +5,13 @@ Con el modelo ligero de verdad y sin GPU. Solo para un equipo de pruebas limpio.
 
     pip install pywinauto pillow
     python tests/e2e/installed.py CARPETA_DE_MODELOS audio.wav captura.png
+
+La parte de la bolita necesita una tarjeta de sonido, real o virtual.
 """
 
+import base64
 import ctypes
+import io
 import os
 import shutil
 import subprocess
@@ -17,13 +21,15 @@ from pathlib import Path
 
 import comtypes
 from PIL import ImageGrab
-from pywinauto import Desktop
+from pywinauto import Desktop, mouse
 from pywinauto.keyboard import send_keys
 
 LOCAL = Path(os.environ["LOCALAPPDATA"])
 PROGRAM = LOCAL / "Transcriptor local/transcriptor-local.exe"
 DATA = LOCAL / "io.github.bravemilio15.transcriptor-local"
 TITLE = "Transcriptor local"
+BALL = TITLE + ": bolita"
+PANEL = TITLE + ": panel"
 
 
 def processes():
@@ -31,45 +37,136 @@ def processes():
     return [x.split('","')[0].strip('"') + " " + x.split('","')[-1].strip('"') for x in lines if "transcri" in x.lower() or "webview2" in x.lower()]
 
 
-def window():
-    return Desktop(backend="uia").window(title=TITLE, control_type="Window", found_index=0)
+def window(title=TITLE):
+    return Desktop(backend="uia").window(title=title, control_type="Window", found_index=0)
 
 
-def elements():
+def elements(title=TITLE):
     try:
-        return window().descendants()
+        return window(title).descendants()
     except Exception:  # la ventana está cambiando: se vuelve a leer
         return []
 
 
-def names():
+def names(title=TITLE):
     out = []
-    for e in elements():
+    for e in elements(title):
         name = e.element_info.name
         if name and (not out or out[-1] != name):
             out.append(name)
     return out
 
 
-def wait(text, seconds=60):
+def wait(text, seconds=60, title=TITLE):
     started = time.time()
     while time.time() - started < seconds:
-        seen = names()
+        seen = names(title)
         if any(text in n for n in seen):
             print(f"  «{text}» a los {time.time() - started:.1f} s")
             return seen
         time.sleep(0.5)
-    raise AssertionError(f"no apareció «{text}». En pantalla: {names()}. Procesos: {processes()}")
+    raise AssertionError(f"no apareció «{text}». En pantalla: {names(title)}. Procesos: {processes()}")
 
 
-def click(text, kinds=("Button", "RadioButton")):
+def click(text, kinds=("Button", "RadioButton"), title=TITLE):
     for _ in range(20):
-        for e in elements():
+        for e in elements(title):
             if e.element_info.control_type in kinds and text in (e.element_info.name or ""):
                 e.click_input()
                 return
         time.sleep(0.5)
-    raise AssertionError(f"no hay un botón «{text}». En pantalla: {names()}")
+    raise AssertionError(f"no hay un botón «{text}». En pantalla: {names(title)}")
+
+
+def ball():
+    """Centro de la bolita, que en su ventana está en (66, 62)."""
+    r = window(BALL).wait("exists", 20).rectangle()
+    scale = (r.right - r.left) / 132
+    return int(r.left + 66 * scale), int(r.top + 62 * scale)
+
+
+def press_ball():
+    mouse.move(ball())
+    time.sleep(1)  # si estaba escondida, sale
+    mouse.click(coords=ball())
+
+
+def floating(shots, sound):
+    print("Bolita")
+    noise = subprocess.Popen(["powershell", "-NoProfile", "-Command", f"$p = New-Object Media.SoundPlayer '{sound.resolve()}'; $p.PlayLooping(); Start-Sleep 400"])
+    try:
+        click("Capturar")
+        click("Powershell")
+        click("Empezar a transcribir")
+        click("Entendido")  # el recordatorio, solo la primera vez
+        wait("Escuchando Powershell", 20)
+        wait("San Pedro", 60)
+        click("Terminar")
+        wait("Guardado", 90)
+        window().close()
+
+        before = ball()
+        mouse.move(before)
+        time.sleep(1)
+        start = ball()
+        mouse.press(coords=start)
+        for i in range(1, 31):
+            mouse.move((start[0] - i * 12, start[1] - i * 6))
+            time.sleep(0.01)
+        shot(shots, "arrastrada")
+        time.sleep(0.6)
+        mouse.release(coords=(start[0] - 360, start[1] - 180))
+        time.sleep(1)
+        after = ball()
+        print("  arrastrada de", start, "a", after)
+        assert abs(after[0] - start[0] + 360) < 8 and abs(after[1] - start[1] + 180) < 8
+
+        press_ball()
+        wait("¿Qué escucho?", 20, PANEL)
+        wait("Suena ahora", 20, PANEL)
+        shot(shots, "panel")
+        click("Grabar", title=PANEL)
+        time.sleep(10)
+        shot(shots, "grabando")
+        assert not Desktop(backend="uia").window(title=PANEL).exists(), "el panel se cierra al grabar"
+        press_ball()
+        print(" ", wait("Escuchando Powershell", 20, PANEL))
+        click("Pausar", title=PANEL)
+        wait("En pausa", 10, PANEL)
+        shot(shots, "pausa")
+        click("Terminar", title=PANEL)
+        for _ in range(60):
+            time.sleep(1)
+            press_ball()
+            time.sleep(1)
+            if any("Guardado" in n for n in names(PANEL)):
+                break
+        else:
+            raise AssertionError(f"la bolita no llegó a guardar: {names(PANEL)}")
+        shot(shots, "guardado")
+        click("Leer", title=PANEL)
+        wait("San Pedro", 30)
+        time.sleep(1)
+        click("Historial")
+        time.sleep(1.5)
+        shot(shots, "historial")
+
+        print("Solo la bolita, sin la ventana")
+        window().close()
+        time.sleep(75)
+        print("  Procesos:", processes())
+        shot(shots, "sola")
+    finally:
+        noise.kill()
+
+
+def shot(folder, name):
+    image = ImageGrab.grab()
+    image.save(folder / f"{name}.png")
+    if os.environ.get("CAPTURAS_EN_REGISTRO"):  # para verlas sin descargar nada
+        small = io.BytesIO()
+        image.save(small, "WEBP", quality=70)
+        print(f"CAPTURA {name} {base64.b64encode(small.getvalue()).decode()}")
 
 
 class Handler(comtypes.IUnknown):
@@ -162,6 +259,8 @@ def main():
         wait("Transcribiendo Nota 2", 30)
         wait("Guardado", 120)
         ImageGrab.grab().save(picture)
+
+        floating(picture.parent, audio)
         print("Todo bien")
     except BaseException:
         ImageGrab.grab().save(picture)
