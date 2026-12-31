@@ -76,6 +76,56 @@ jobs:
           $env:PYTHONUTF8 = 1
           python tests/e2e/sound.py
 
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cargo/bin/tauri-driver
+          key: tauri-driver-2
+      - name: Lo que usa la app y un escritorio sin pantalla
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libpulse-dev libdbus-1-dev libgtk-layer-shell0 cmake \
+            webkit2gtk-driver gnome-keyring dbus-x11 xvfb ffmpeg \
+            pipewire pipewire-pulse wireplumber pulseaudio-utils \
+            sway grim xwayland openbox xdotool x11-utils imagemagick
+          [ -x ~/.cargo/bin/tauri-driver ] || cargo install tauri-driver --locked
+      - name: Ventana
+        run: |
+          (cd apps/desktop && npm ci && npm run build)
+          cargo build --locked -p desktop --features custom-protocol
+      - name: Pruebas
+        run: cargo test --locked -p desktop -p capture-linux -p engine-client
+      - name: Revision del codigo
+        run: cargo clippy --locked -p desktop -p capture-linux --all-targets -- -D warnings
+      - name: Escuchar una sola app
+        run: dbus-run-session -- python3 tests/e2e/sound_linux.py
+      - name: Recorrer la app
+        run: xvfb-run dbus-run-session -- bash -c 'echo -n x | gnome-keyring-daemon --unlock --components=secrets && python3 tests/e2e/run.py'
+      - name: La bolita en Wayland
+        run: CAPTURAS=$PWD/capturas/wayland dbus-run-session -- tests/e2e/ball_linux.sh
+      - name: La bolita en X11
+        run: CAPTURAS=$PWD/capturas/x11 dbus-run-session -- tests/e2e/ball_linux.sh --x11
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: capturas-linux
+          path: capturas
+
   interfaz:
     runs-on: ubuntu-latest
     defaults:
