@@ -246,13 +246,15 @@
       const [qx, qy] = [Math.min(sx + Math.sin(g) * t, D), Math.max(middle, sy - Math.cos(g) * t)];
       const fx = Math.max(qx, D - R * (0.2 + 0.25 * k));
       const X = (z: number) => o + side * z;
+      // Girada, no reflejada: con el trazo al revés, donde se cruza con la bolita quedaría un hueco.
+      const Y = (z: number) => o + side * z;
       const c = new Path2D();
-      c.moveTo(X(0), o - sy * 0.9);
-      c.lineTo(X(sx), o - sy);
-      c.bezierCurveTo(X(qx), o - qy, X(fx), o - middle, X(D), o - base);
-      c.lineTo(X(D), o + base);
-      c.bezierCurveTo(X(fx), o + middle, X(qx), o + qy, X(sx), o + sy);
-      c.lineTo(X(0), o + sy * 0.9);
+      c.moveTo(X(0), Y(-sy * 0.9));
+      c.lineTo(X(sx), Y(-sy));
+      c.bezierCurveTo(X(qx), Y(-qy), X(fx), Y(-middle), X(D), Y(-base));
+      c.lineTo(X(D), Y(base));
+      c.bezierCurveTo(X(fx), Y(middle), X(qx), Y(qy), X(sx), Y(sy));
+      c.lineTo(X(0), Y(sy * 0.9));
       c.closePath();
       shape.addPath(c);
     }
