@@ -15,6 +15,7 @@ domain = { path = "crates/domain" }
 application = { path = "crates/application" }
 protocol = { path = "crates/protocol" }
 capture-windows = { path = "crates/adapters/capture-windows" }
+capture-linux = { path = "crates/adapters/capture-linux" }
 media-files = { path = "crates/adapters/media-files" }
 storage-sqlite = { path = "crates/adapters/storage-sqlite" }
 audio-store = { path = "crates/adapters/audio-store" }

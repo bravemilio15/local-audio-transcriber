@@ -192,23 +192,7 @@ fn catalog() -> Box<dyn SourceCatalog> {
 
 #[cfg(not(windows))]
 fn catalog() -> Box<dyn SourceCatalog> {
-    /// La captura en Linux está pendiente; los archivos sí funcionan.
-    struct Pending;
-    impl SourceCatalog for Pending {
-        fn apps(&self) -> Result<Vec<AppInfo>> {
-            Ok(vec![])
-        }
-        fn microphones(&self) -> Result<Vec<MicInfo>> {
-            Ok(vec![])
-        }
-        fn open_app(&self, _: &AppInfo) -> Result<Box<dyn AudioSource>> {
-            Err(Error::Other("La captura todavía no está disponible en Linux.".into()))
-        }
-        fn open_microphone(&self, _: Option<&str>) -> Result<Box<dyn AudioSource>> {
-            Err(Error::Other("La captura todavía no está disponible en Linux.".into()))
-        }
-    }
-    Box::new(Pending)
+    Box::new(capture_linux::LinuxCatalog::default())
 }
 
 #[cfg(test)]

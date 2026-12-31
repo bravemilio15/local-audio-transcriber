@@ -1,0 +1,13 @@
+[package]
+name = "capture-linux"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+application.workspace = true
+domain.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gdk-pixbuf = "0.22"
+libpulse-binding = "2.30"

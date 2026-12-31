@@ -4,7 +4,7 @@
   import { duration, people } from '../lib/text';
 
   const s = $derived(app.saved);
-  const offer = $derived(app.boot?.platform === 'windows' && app.settings.ball === 'off' && !app.settings.ballOffered);
+  const offer = $derived(app.settings.ball === 'off' && !app.settings.ballOffered);
 </script>
 
 {#if s}

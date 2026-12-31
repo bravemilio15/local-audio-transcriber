@@ -15,7 +15,6 @@
   import Orb from '../parts/Orb.svelte';
   import Switch from '../parts/Switch.svelte';
 
-  const windows = app.boot?.platform === 'windows';
 
   let apps = $state<AppInfo[]>([]);
   let mics = $state<Mic[]>([]);
@@ -36,7 +35,6 @@
     remembered = chosen;
   });
   $effect(() => {
-    if (!windows) return;
     let alive = true;
     const look = async () => {
       try {
@@ -111,12 +109,12 @@
         {#if a.playing}<small>Suena ahora</small>{/if}
       </button>
     {/each}
-    {#if windows && browser}
+    {#if browser}
       <button type="button" role="radio" class={['e d3 source', chosen === 'tab' && 'on']} aria-checked={chosen === 'tab'} onclick={() => pick('tab')}>
         <Icon name="tab" size={24} /><span class="grow"><b>Solo una pestaña</b><small>Con la extensión de {browser.name}</small></span>
       </button>
     {/if}
-    {#if windows && mics.length}
+    {#if mics.length}
       <button type="button" role="radio" class={['e d4 source', chosen === 'mic' && 'on']} aria-checked={chosen === 'mic'} onclick={() => pick('mic')}>
         <Icon name="mic" size={24} /><span class="grow"><b>Una conversación en persona</b><small>Con el micrófono</small></span>
       </button>
@@ -125,7 +123,7 @@
       <Icon name="file" size={24} /><span class="grow"><b>Un audio o video</b><small>Elígelo, suéltalo en la ventana o pégalo con Ctrl+V</small></span>
     </button>
   </div>
-  {#if windows && !apps.length}<p class="small soft hint">Cuando algo suene en tu PC aparecerá aquí.</p>{/if}
+  {#if !apps.length}<p class="small soft hint">Cuando algo suene en tu PC aparecerá aquí.</p>{/if}
 
   <div class={['fold', withMic && 'open']}><div><div class="mic">
     <div class="row">
@@ -134,7 +132,7 @@
       <Switch on={app.settings.mic} label="Incluir mi micrófono" change={(mic) => app.save({ mic })} />
     </div>
     <div class={['fold', (withMic && app.settings.mic) && 'open']}><div role="radiogroup" aria-label="Micrófono">
-      {#each [{ id: null, name: 'El que use Windows' }, ...mics] as m (m.id)}
+      {#each [{ id: null, name: app.boot?.platform === 'windows' ? 'El que use Windows' : 'El que use el sistema' }, ...mics] as m (m.id)}
         <button type="button" role="radio" class="choice" aria-checked={app.settings.micId === m.id} onclick={() => app.save({ micId: m.id })}><i class={{ 'on': app.settings.micId === m.id }}></i><span class="grow">{m.name}</span></button>
       {/each}
     </div></div>
