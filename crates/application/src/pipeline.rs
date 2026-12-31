@@ -54,6 +54,7 @@ pub fn post_process(
         }
         all.extend(merge_sounds(events, sounds::GAP_MS));
     }
-    all.sort_by_key(|s| (s.start_ms, s.end_ms));
+    // Un sonido se anuncia antes de la frase que empieza con él.
+    all.sort_by_key(|s| (s.start_ms, s.sound.is_none(), s.end_ms));
     Ok(all)
 }

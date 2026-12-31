@@ -284,6 +284,7 @@ fn archivo_completo() {
     assert_eq!(o.engine.heard, 1_600_000, "se transcribió todo el audio");
     let s = o.repo.segments.lock().unwrap();
     assert_eq!(s.iter().filter_map(|s| s.sound.as_deref()).collect::<Vec<_>>(), ["Música"]);
+    assert!(s[0].sound.is_some(), "la música va antes de la frase que empieza a la vez");
     let first = s.iter().find(|s| s.sound.is_none()).unwrap();
     assert_eq!((first.speaker, first.start_ms), (Some(1), 0));
     assert_eq!(s.iter().filter_map(|s| s.speaker).max(), Some(2));

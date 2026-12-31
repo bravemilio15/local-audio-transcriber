@@ -1,6 +1,6 @@
 //! Lee audios y videos, por partes, y los entrega en mono a 16 kHz.
 
-use std::{fs::File, path::Path};
+use std::{fs::File, io::ErrorKind, path::Path};
 
 use application::{AudioSource, Block, Error, Result};
 use domain::SAMPLE_RATE;
@@ -43,7 +43,11 @@ fn audio(e: impl std::fmt::Display) -> Error {
 
 impl FileSource {
     pub fn open(path: &Path) -> Result<Self> {
-        let file = File::open(path).map_err(audio)?;
+        let file = File::open(path).map_err(|e| match e.kind() {
+            ErrorKind::NotFound => Error::Audio("el archivo ya no está en esa carpeta".into()),
+            ErrorKind::PermissionDenied => Error::Audio("Windows no permite abrir ese archivo".into()),
+            _ => audio(e),
+        })?;
         let mut hint = Hint::new();
         if let Some(e) = path.extension().and_then(|e| e.to_str()) {
             hint.with_extension(e);

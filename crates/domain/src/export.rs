@@ -2,6 +2,9 @@ use std::fmt::Write;
 
 use crate::Segment;
 
+/// Tiempo en pantalla de una marca de sonido.
+const SOUND_MS: u64 = 2500;
+
 fn clock(ms: u64) -> String {
     let s = ms / 1000;
     if s >= 3600 {
@@ -44,7 +47,9 @@ pub fn to_srt(segments: &[Segment], name: impl Fn(&Segment) -> Option<String>) -
     let mut out = String::new();
     for (i, s) in segments.iter().enumerate() {
         let next = segments.get(i + 1).map_or(u64::MAX, |n| n.start_ms);
-        let end = s.end_ms.max((s.start_ms + 1000).min(next)).max(s.start_ms + 1);
+        // Una música de una hora no debe tapar los subtítulos.
+        let shown = if s.sound.is_some() { s.end_ms.min(s.start_ms + SOUND_MS) } else { s.end_ms };
+        let end = shown.max((s.start_ms + 1000).min(next)).max(s.start_ms + 1);
         let text = match &s.sound {
             Some(sound) => format!("[{sound}]"),
             None => name(s).map(|w| format!("{w}: ")).unwrap_or_default() + &s.text,
@@ -99,6 +104,6 @@ mod tests {
         let out = to_srt(&sample(), who);
         assert!(out.starts_with("1\n00:00:00,000 --> 00:00:01,500\nAna: Hola.\n\n2\n"));
         assert!(out.contains("3\n00:00:03,100 --> 00:00:04,100\nPersona 2: Bien.\n"), "{out}");
-        assert!(out.contains("[Música]") && out.contains("01:02:03,004 --> 01:02:04,004"));
+        assert!(out.contains("00:00:09,000 --> 00:00:11,500\n[Música]") && out.contains("01:02:03,004 --> 01:02:04,004"));
     }
 }
