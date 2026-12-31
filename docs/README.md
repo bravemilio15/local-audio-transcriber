@@ -11,6 +11,7 @@ Aplicación de escritorio que convierte audio en texto en español, en local y s
 | [05-hoja-de-ruta.md](05-hoja-de-ruta.md) | Fases, riesgos y decisiones pendientes |
 | [06-referencias.md](06-referencias.md) | Artículos, fichas y nivel de evidencia |
 | [07-privacidad.md](07-privacidad.md) | Cifrado, audio guardado y sesiones de horas |
+| [08-diseno-visual.md](08-diseno-visual.md) | Colores, tema, adaptación a la ventana y usabilidad |
 | [../specs/session](../specs/session/README.md) | Modelo formal del ciclo de una sesión (TLA+) |
 
 Licencia: [MIT](../LICENSE).

@@ -41,6 +41,7 @@ Pruebas pequeñas y desechables. Si alguna falla, se cambia el stack antes de co
 | Plataforma inicial | Windows 11; Linux después |
 | Cifrado del historial | Sí, texto y audio |
 | Conservar el audio | Opcional, 30 días por defecto |
+| Colores y tema | Hueso y carbón, acento azul; sigue a Windows |
 
 ## Decisiones pendientes
 
@@ -48,7 +49,7 @@ Pruebas pequeñas y desechables. Si alguna falla, se cambia el stack antes de co
 |---|---|
 | Equipos sin NVIDIA: Vulkan, CPU o no compatibles | Fase 1 |
 | Aviso de consentimiento al grabar a otras personas | Fase 3 |
-| Diseño visual: aprobar la primera propuesta de pantallas y crear el ícono | Fase 2 |
+| Ícono, animaciones y pantallas definitivas | Fase 2 |
 | Nombre comercial de la app | Fase 7 |
 | Actualizaciones: manuales o automáticas | Fase 7 |
 | Extensión: Chrome Web Store o instalación manual | Fase 6 |
