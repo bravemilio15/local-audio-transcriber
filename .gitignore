@@ -1,0 +1,55 @@
+# Rust / Tauri
+target/
+**/*.rs.bk
+src-tauri/gen/schemas/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Local models
+/models/
+*.gguf
+*.onnx
+*.nemo
+*.safetensors
+
+# Audio, video and transcripts (may contain private conversations)
+*.wav
+*.mp3
+*.ogg
+*.opus
+*.m4a
+*.flac
+*.mp4
+*.mkv
+*.webm
+recordings/
+transcripts/
+
+# Installers
+*.exe
+*.msi
+*.deb
+*.AppImage
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs, OS and editors
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
