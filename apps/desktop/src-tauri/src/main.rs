@@ -22,14 +22,19 @@ pub fn show_window(app: &tauri::AppHandle) {
         let _ = w.set_focus();
         return;
     }
-    let built = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-        .title("Transcriptor local")
-        .inner_size(1120.0, 780.0)
-        .min_inner_size(400.0, 560.0)
-        .build();
-    if let Err(e) = built {
-        eprintln!("no se pudo abrir la ventana: {e}");
-    }
+    // En Windows, crearla desde un evento de la bandeja o de otra instancia la deja trabada:
+    // hace falta que el hilo principal siga libre.
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let built = WebviewWindowBuilder::new(&app, "main", WebviewUrl::default())
+            .title("Transcriptor local")
+            .inner_size(1120.0, 780.0)
+            .min_inner_size(400.0, 560.0)
+            .build();
+        if let Err(e) = built {
+            eprintln!("no se pudo abrir la ventana: {e}");
+        }
+    });
 }
 
 fn main() {
