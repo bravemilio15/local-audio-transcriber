@@ -17,6 +17,8 @@ pub const MAX_RESTARTS: u32 = 2;
 const HELD_CUTS: usize = 20;
 /// Se avisa si no se oye nada durante este tiempo.
 const SILENT_MS: u64 = 60_000;
+/// Al empezar se avisa antes: puede que se haya elegido la app equivocada.
+const NEVER_HEARD_MS: u64 = 10_000;
 /// La fuente se consulta sin parar: un hueco mayor solo aparece si la PC se suspendió.
 const MAX_GAP: usize = 10 * domain::SAMPLE_RATE;
 const LOW_DISK: u64 = 500_000_000;
@@ -487,7 +489,7 @@ fn capture(
                         if std::mem::take(&mut silent) {
                             notify(Progress::Notice { notice: Notice::SoundBack });
                         }
-                    } else if !silent && clock.ms().saturating_sub(heard_ms) > SILENT_MS {
+                    } else if !silent && clock.ms().saturating_sub(heard_ms) > if heard_ms == 0 { NEVER_HEARD_MS } else { SILENT_MS } {
                         silent = true;
                         notify(Progress::Notice { notice: Notice::Silent });
                     }

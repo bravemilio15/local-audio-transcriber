@@ -8,7 +8,7 @@
   import Orb from '../parts/Orb.svelte';
 
   const NOTICES: Record<NoticeKind, { kind: 'warning' | 'error'; title: string; text: string } | null> = {
-    silent: { kind: 'warning', title: 'No se oye nada hace un minuto', text: 'Revisa el volumen de la app, o que siga reproduciendo.' },
+    silent: { kind: 'warning', title: 'No se oye nada', text: 'Revisa que la app esté sonando y que no esté en silencio en Windows.' },
     engineRestarting: { kind: 'error', title: 'El motor se cerró', text: 'Tu audio está a salvo. Sigo desde la última frase guardada.' },
     micLost: { kind: 'warning', title: 'Se desconectó el micrófono', text: 'La app se sigue escuchando.' },
     lowDisk: { kind: 'warning', title: 'Queda poco espacio en el disco', text: 'Libera espacio para no tener que cortar la captura.' },
