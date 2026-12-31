@@ -24,8 +24,8 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -59,7 +59,7 @@ jobs:
         run: |
           npm ci
           npx tauri build --bundles nsis
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: modelos
           key: modelos-ligeros-1
@@ -80,7 +80,7 @@ jobs:
         run: |
           pip install --quiet pywinauto==0.6.9 pillow
           PYTHONUTF8=1 python tests/e2e/installed.py modelos es.wav ventana.png
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: instalador

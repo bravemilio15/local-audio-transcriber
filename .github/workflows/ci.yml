@@ -23,7 +23,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
         with:
           cache-directories: C:\t
@@ -34,7 +34,7 @@ jobs:
         run: cargo test --locked -p model-store -- --ignored
       - name: Motor y linea de comandos
         run: cargo build --locked --release -p engine -p transcriber-cli
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: modelos
           key: modelos-ligeros-1
@@ -51,7 +51,7 @@ jobs:
         run: |
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: resultados
@@ -65,8 +65,8 @@ jobs:
       run:
         working-directory: apps/desktop
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
