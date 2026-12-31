@@ -16,6 +16,9 @@
     close: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
     music: 'M9 17.5V6l10-2v11.5M9 17.5a2.5 2.5 0 1 1-2.5-2.5A2.5 2.5 0 0 1 9 17.5ZM19 15.5a2.5 2.5 0 1 1-2.5-2.5a2.5 2.5 0 0 1 2.5 2.5Z',
     play: 'M9 6.5v11l8.5-5.5Z',
+    silent: 'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5ZM16 9.5l5 5M21 9.5l-5 5',
+    grow: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+    next: 'M9.5 6l6 6-6 6',
     pause: 'M8 6v12M16 6v12',
   };
   export type IconName = keyof typeof paths;

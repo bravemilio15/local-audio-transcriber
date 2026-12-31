@@ -78,13 +78,16 @@ def main():
     tone = "aevalsrc=0.4*sin(300*2*PI*t)*(0.6+0.4*sin(9*t)):d=65:s=48000"
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", tone, "-c:a", "libopus", str(note)], check=True)
 
+    short = work / "corto.ogg"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(note), "-t", "5", str(short)], check=True)
+
     driver = subprocess.Popen(["tauri-driver"])
     time.sleep(2)
     try:
         app = App(work / "transcriptor-local")
         app.wait("¿Qué quieres transcribir?")
         settings = app.call("boot")["ok"]["settings"]
-        assert app.call("save_settings", settings=settings | {"keepAudio": True}) == {"ok": None}
+        assert settings["keepAudio"] and settings["audioDays"] == 30 and settings["ball"] == "off", "así viene de fábrica"
 
         assert app.call("add_files", paths=[str(note)]) == {"ok": None}
         seen = app.wait("Cifrado en este equipo")
@@ -97,6 +100,11 @@ def main():
         found = app.call("list", search="segunda pers")["ok"]
         assert [s["title"] for s in found] == ["Nota de voz"] and found[0]["people"] == 2
         session = found[0]["id"]
+        opened = app.call("open", id=session)["ok"]
+        assert opened["original"] == {"name": "Nota de voz.ogg", "video": False}
+        assert all(len(t) == len(x["text"].split()) for t, x in zip(opened["starts"], opened["segments"])), "cada palabra tiene su momento"
+        assert "dura" in app.call("link", id=session, path=str(short))["error"]["message"], "no acepta otro audio"
+        assert app.call("link", id=session, path=str(note)) == {"ok": None}
         app.call("name_speaker", id=session, speaker=1, name="Ana")
         assert app.call("export", id=session, path=str(work / "salida.srt")) == {"ok": ""}
         assert "Ana: Hola" in (work / "salida.srt").read_text(encoding="utf-8")

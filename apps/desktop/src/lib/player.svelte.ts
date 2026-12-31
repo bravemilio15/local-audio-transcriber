@@ -2,8 +2,91 @@ import { api } from './api';
 
 const PIECE = 20_000;
 
-/** Reproduce el audio guardado por tramos: nunca hay más de unos segundos descifrados en memoria. */
-export class Player {
+export interface Player {
+  readonly playing: boolean;
+  /** En milisegundos. */
+  readonly position: number;
+  readonly total: number;
+  /** `null` si no se puede cambiar. */
+  readonly speed: number | null;
+  toggle(): void;
+  play(from: number): void;
+  faster(): void;
+  close(): void;
+}
+
+/** Usa el reproductor de la ventana: sirve para el audio guardado y para el video original. */
+export class Media implements Player {
+  playing = $state(false);
+  position = $state(0);
+  speed = $state(1);
+  /** Lo que suena trae imagen. */
+  picture = $state(false);
+  private timer = 0;
+
+  /** `sources`: el primero que se pueda abrir. */
+  constructor(
+    private element: HTMLVideoElement,
+    private sources: string[],
+    readonly total: number,
+    failed: () => void,
+  ) {
+    element.onplay = () => {
+      this.playing = true;
+      clearInterval(this.timer);
+      this.timer = window.setInterval(() => this.look(), 80);
+    };
+    element.onpause = element.onended = () => {
+      this.playing = false;
+      clearInterval(this.timer);
+    };
+    element.onseeked = () => this.look();
+    element.onloadedmetadata = () => (this.picture = element.videoWidth > 0);
+    element.onerror = () => {
+      // Un formato que la ventana no sabe leer: se sigue con el audio guardado.
+      const [at, was] = [this.position, this.playing];
+      this.sources = this.sources.slice(1);
+      this.picture = false;
+      if (!this.sources.length) return failed();
+      this.open();
+      if (was) this.play(at);
+    };
+    this.open();
+  }
+
+  private open() {
+    this.element.src = this.sources[0]!;
+    this.element.playbackRate = this.element.defaultPlaybackRate = this.speed;
+  }
+  private look() {
+    this.position = Math.min(this.total, this.element.currentTime * 1000);
+  }
+
+  toggle() {
+    if (this.playing) this.element.pause();
+    else this.play(this.position >= this.total - 200 ? 0 : this.position);
+  }
+  play(from: number) {
+    this.position = from;
+    this.element.currentTime = from / 1000;
+    this.playing = true;
+    void this.element.play().catch(() => {});
+  }
+  faster() {
+    this.speed = this.speed === 1 ? 1.5 : this.speed === 1.5 ? 2 : 1;
+    this.element.playbackRate = this.element.defaultPlaybackRate = this.speed;
+  }
+  close() {
+    clearInterval(this.timer);
+    this.element.onerror = null;
+    this.element.removeAttribute('src');
+    this.element.load();
+  }
+}
+
+/** Para Linux, donde la ventana no reproduce desde la app: el audio guardado, por tramos de pocos segundos. */
+export class Pieces implements Player {
+  readonly speed = null;
   playing = $state(false);
   position = $state(0);
   private context: AudioContext | null = null;
@@ -18,10 +101,16 @@ export class Player {
 
   toggle() {
     if (this.playing) this.pause();
-    else void this.play(this.position >= this.total - 200 ? 0 : this.position);
+    else this.play(this.position >= this.total - 200 ? 0 : this.position);
   }
 
-  async play(from: number) {
+  faster() {}
+
+  play(from: number) {
+    void this.start(from);
+  }
+
+  private async start(from: number) {
     this.halt();
     const run = ++this.run;
     this.playing = true;
@@ -63,7 +152,7 @@ export class Player {
     }, 100);
   }
 
-  pause() {
+  private pause() {
     this.halt();
     this.run++;
     this.playing = false;

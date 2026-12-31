@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Segment } from './api';
-import { clock, day, duration, gigabytes, insert, paragraphs } from './text';
+import { clock, day, duration, gigabytes, insert, paragraphs, spoken } from './text';
 
 const seg = (id: number, start: number, speaker: number | null, text = 'x', extra: Partial<Segment> = {}): Segment => ({
   id, track: 'main', start_ms: start, end_ms: start + 900, speaker, sound: null, text, ...extra,
@@ -32,5 +32,14 @@ describe('texto', () => {
   it('ordena lo que llega tarde y no repite', () => {
     const list = insert([seg(1, 0, null), seg(3, 5000, null)], [seg(2, 2000, null, 'yo', { track: 'mic' }), seg(3, 5000, null)]);
     expect(list.map((s) => s.id)).toEqual([1, 2, 3]);
+  });
+
+  it('sabe cuándo suena cada palabra, también si se corrigió la frase', () => {
+    const s = seg(1, 1000, 1, 'hola a todos', { end_ms: 2300 });
+    expect(spoken(s, [1000, 1200, 1300]).map((w) => w.at)).toEqual([1000, 1200, 1300]);
+    const fixed = spoken({ ...s, text: 'hola  a todas ellas' }, [1000, 1200, 1300]);
+    expect(fixed.map((w) => w.text)).toEqual(['hola', 'a', 'todas', 'ellas']);
+    expect(fixed.map((w) => w.at)).toEqual([1000, 1342, 1479, 1889]);
+    expect(spoken(seg(2, 0, null, ''))).toEqual([]);
   });
 });

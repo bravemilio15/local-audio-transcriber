@@ -34,6 +34,7 @@ export interface Settings {
   micId: string | null;
   background: boolean;
   ball: 'always' | 'recording' | 'off';
+  ballOffered: boolean;
   ballPrivate: boolean;
   autostart: boolean;
   consent: boolean;
@@ -84,7 +85,11 @@ export interface Device {
 export interface Document {
   info: SessionInfo;
   segments: Segment[];
+  /** Cuándo empieza cada palabra, en el orden de `segments`. */
+  starts: number[][];
   names: [number, string][];
+  /** El archivo del que salió, si sigue en su lugar. */
+  original: { name: string; video: boolean } | null;
 }
 export interface Failure {
   code: 'micBlocked' | 'diskFull' | 'engine' | 'other';
@@ -145,6 +150,7 @@ export const api = {
   control: (action: 'pause' | 'mute' | 'stop' | 'cancel') => invoke<void>('control', { action }),
   list: (search: string) => invoke<SessionInfo[]>('list', { search }),
   open: (id: number) => invoke<Document>('open', { id }),
+  link: (id: number, path: string) => invoke<void>('link', { id, path }),
   rename: (id: number, title: string) => invoke<void>('rename', { id, title }),
   nameSpeaker: (id: number, speaker: number, name: string) => invoke<void>('name_speaker', { id, speaker, name }),
   mergeSpeakers: (id: number, from: number, into: number) => invoke<void>('merge_speakers', { id, from, into }),

@@ -1,7 +1,7 @@
 // Datos de ejemplo para ver la interfaz en un navegador: npm run dev
 // ?ver=vivo, ?ver=historial, etc. eligen la pantalla; ?tema=dark, el tema.
 import { emit } from '@tauri-apps/api/event';
-import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
+import { mockConvertFileSrc, mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import type { Boot, Progress, Segment, SessionInfo, Settings } from './api';
 
 const query = new URLSearchParams(location.search);
@@ -9,7 +9,7 @@ const view = query.get('ver') ?? 'capturar';
 
 const settings: Settings = {
   theme: (query.get('tema') as Settings['theme']) ?? 'light', quality: 'auto', speakers: true, sounds: true, keepAudio: true, audioDays: 30,
-  mic: view === 'vivo', micId: null, background: true, ball: 'always', ballPrivate: false, autostart: false, consent: view !== 'permiso', recoveryShown: true,
+  mic: view === 'vivo', micId: null, background: true, ball: view === 'sugerencia' ? 'off' : 'always', ballOffered: false, ballPrivate: false, autostart: false, consent: view !== 'permiso', recoveryShown: true,
 };
 const now = Math.floor(Date.now() / 1000);
 const session = (id: number, title: string, days: number, min: number, people: number, extra: Partial<SessionInfo> = {}): SessionInfo => ({
@@ -81,7 +81,7 @@ const answers: Record<string, (a: Record<string, unknown>) => unknown> = {
     else if (action === 'cancel') void emit('cancelled');
   },
   list: ({ search }) => sessions.filter((s) => s.title.toLowerCase().includes(String(search).toLowerCase())),
-  open: ({ id }) => ({ info: sessions.find((s) => s.id === id) ?? sessions[0], segments, names: [[1, 'Emilio']] }),
+  open: ({ id }) => ({ info: { ...(sessions.find((s) => s.id === id) ?? sessions[0]!), duration_ms: 36_000, has_audio: view !== 'sin-audio', source: 'Archivo' }, segments, starts: segments.map(() => []), names: [[1, 'Emilio']], original: view === 'sin-audio' ? null : { name: 'Entrevista.mp4', video: view === 'video' } }),
   trash: ({ id }) => {
     trashed = sessions.find((s) => s.id === id);
     sessions = sessions.filter((s) => s.id !== id);
@@ -105,4 +105,5 @@ const answers: Record<string, (a: Record<string, unknown>) => unknown> = {
 };
 
 mockWindows(query.get('ventana') ?? 'main');
+mockConvertFileSrc('windows');
 mockIPC((cmd, args) => answers[cmd]?.((args ?? {}) as Record<string, unknown>), { shouldMockEvents: true });

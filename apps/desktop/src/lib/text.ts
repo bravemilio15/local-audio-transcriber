@@ -75,3 +75,22 @@ export function insert(list: Segment[], added: Segment[]): Segment[] {
   const fresh = added.filter((s) => !known.has(s.id));
   return fresh.length ? [...list, ...fresh].sort((a, b) => a.start_ms - b.start_ms || a.id - b.id) : list;
 }
+
+export interface Spoken {
+  text: string;
+  /** Milisegundo en que empieza. */
+  at: number;
+}
+
+/** Las palabras de una frase con su momento. Si se corrigió el texto, se reparte el tiempo según el largo. */
+export function spoken(s: Segment, starts: number[] = []): Spoken[] {
+  const words = s.text.split(/\s+/).filter(Boolean);
+  if (words.length === starts.length) return words.map((text, i) => ({ text, at: starts[i]! }));
+  const total = words.reduce((n, w) => n + w.length + 1, 0);
+  let before = 0;
+  return words.map((text) => {
+    const at = Math.round(s.start_ms + ((s.end_ms - s.start_ms) * before) / total);
+    before += text.length + 1;
+    return { text, at };
+  });
+}
