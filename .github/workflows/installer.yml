@@ -57,6 +57,8 @@ jobs:
       - name: Ventana e instalador
         working-directory: apps/desktop
         run: |
+          # La cache conserva los instaladores de versiones anteriores.
+          Remove-Item C:\t\release\bundle -Recurse -Force -ErrorAction Ignore
           npm ci
           npx tauri build --bundles nsis
       - uses: actions/cache@v6
