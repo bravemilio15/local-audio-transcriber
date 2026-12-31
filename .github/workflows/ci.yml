@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main, app]
+    paths-ignore: ['**.md', 'docs/**', 'specs/**']
   pull_request:
 
 concurrency:
@@ -26,14 +27,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           cache-directories: C:\t
+          cache-on-failure: true
       - name: Pruebas
         run: cargo test --locked
       - name: Descarga de modelos
         run: cargo test --locked -p model-store -- --ignored
-      - name: Revision del codigo
-        run: |
-          cargo fmt --check
-          cargo clippy --locked --all-targets -- -D warnings
       - name: Motor y linea de comandos
         run: cargo build --locked --release -p engine -p transcriber-cli
       - uses: actions/cache@v4
@@ -49,6 +47,10 @@ jobs:
           C:/t/release/transcriber-cli.exe dos.wav --ligero --modelos modelos | tee varias.txt
           grep -q -- "-->" salida.srt
           grep -q "Persona 5" varias.txt
+      - name: Revision del codigo
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
       - uses: actions/upload-artifact@v4
         if: always()
         with:

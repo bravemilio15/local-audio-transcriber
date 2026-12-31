@@ -3,6 +3,7 @@ name: Instalador
 on:
   push:
     branches: [app]
+    paths-ignore: ['**.md', 'docs/**', 'specs/**', 'benchmarks/**', 'tests/**']
     tags: ["v*"]
   workflow_dispatch:
 
