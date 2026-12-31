@@ -113,7 +113,8 @@ def press_ball():
 def drag(start, end, steps=30, pause=0.01):
     mouse.press(coords=start)
     for i in range(1, steps + 1):
-        mouse.move(tuple(round(a + (b - a) * i / steps) for a, b in zip(start, end)))
+        # `mouse.move` espera en cada paso: así no se puede lanzar nada.
+        ctypes.windll.user32.SetCursorPos(*(round(a + (b - a) * i / steps) for a, b in zip(start, end)))
         time.sleep(pause)
 
 
