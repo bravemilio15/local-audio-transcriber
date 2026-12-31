@@ -127,6 +127,7 @@ Si el motor se cae, se reinicia y continúa desde el último bloque guardado. Tr
 
 - **VAD para dividir, no para borrar.** En audio lejano y con ruido, recortar con Silero subió el error de 50,8 % a 62,0 % [5]. Las partes dudosas se conservan.
 - **Unir fragmentos de menos de 4 s** y fijar el idioma en español. Los autores de Cohere advierten errores en clips cortos con idioma automático [7].
+- **Preparar la GPU al cargar:** una pasada corta en silencio, para que la primera frase no tarde más.
 - **Trabajar en serie:** texto, luego personas, luego sonidos, para no sumar VRAM.
 - **Elegir modelo según VRAM libre.** Valores iniciales, por ajustar: más de 4,5 GB, Cohere Q8; menos, el modo ligero; si tampoco cabe, esperar.
 

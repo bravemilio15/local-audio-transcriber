@@ -6,9 +6,11 @@ Se ejecuta con [`benchmarks/fase0`](../benchmarks/fase0/README.md).
 
 Pruebas pequeñas y desechables. Si alguna falla, se cambia el stack antes de construir.
 
-- [ ] transcribe.cpp funciona en Windows con Vulkan y con CUDA; se elige uno
-- [ ] Windows muestra Discord y Chrome cuando suenan, y los micrófonos conectados
-- [ ] Cohere Q8 usa menos de 4 GB de VRAM
+- [x] transcribe.cpp funciona en Windows con Vulkan
+- [x] Cohere Q8 usa menos de 4 GB de VRAM: 2,9 GB
+- [x] Windows muestra qué apps suenan y los micrófonos conectados (probado con Edge, Genshin Impact y Steam)
+- [x] Se captura una sola app mientras otra suena (Edge con un juego abierto)
+- [ ] Discord aparece y se captura durante una llamada
 - [ ] SQLCipher compila en Windows y la búsqueda de texto funciona cifrada
 - [ ] symphonia-opus lee notas de voz reales de WhatsApp
 - [ ] El motor se puede empaquetar en un instalador
@@ -17,7 +19,7 @@ Pruebas pequeñas y desechables. Si alguna falla, se cambia el stack antes de co
 
 | Fase | Entrega | Lista cuando |
 |---|---|---|
-| 1. Motor | Archivo → texto por línea de comandos | Cohere y Qwen3 comparados con audios propios |
+| 1. Motor | Archivo → texto por línea de comandos | Transcribe audios propios con Cohere y con Nano |
 | 2. App básica | Ventana, abrir archivo, historial cifrado, exportar | Un audio de WhatsApp termina en un SRT |
 | 3. Captura por app y micrófono | Solo Windows | Se transcribe una app con otra sonando, y una llamada con la voz propia aparte |
 | 4. Personas y sonidos | Nombres editables y marcas `[música]` | DER medido con audio propio |
@@ -30,9 +32,8 @@ Pruebas pequeñas y desechables. Si alguna falla, se cambia el stack antes de co
 
 | Riesgo | Efecto | Respuesta |
 |---|---|---|
-| Empaquetar CUDA | Instalador enorme o que no arranca | Probar en fase 0; Vulkan o CPU como alternativa |
 | Ventana en blanco con NVIDIA en Linux | Interfaz inutilizable | Probar al retomar Linux; Slint |
-| Español espontáneo peor que en las tablas | Texto poco útil | Comparar modelos en fase 1 |
+| Español espontáneo peor que en las tablas | Texto poco útil | Probar con audios propios en fase 1; Qwen3-ASR como reemplazo |
 | Librerías muy nuevas | Cambios o errores | Fijar versiones y aislarlas en adaptadores |
 | Windows avisa por falta de firma | Desconfianza al instalar | Documentarlo; evaluar firma digital |
 
@@ -41,6 +42,8 @@ Pruebas pequeñas y desechables. Si alguna falla, se cambia el stack antes de co
 | Decisión | Resultado |
 |---|---|
 | Licencia del código | MIT |
+| Motor de inferencia | transcribe.cpp con Vulkan, reemplazable por ser un adaptador |
+| Modelos de voz | Cohere Transcribe 2 Q8 como principal y Nano Q8 como ligero |
 | Plataforma inicial | Windows 11; Linux después |
 | Cifrado del historial | Sí, texto y audio |
 | Conservar el audio | Opcional, 30 días por defecto |
@@ -57,7 +60,6 @@ Pruebas pequeñas y desechables. Si alguna falla, se cambia el stack antes de co
 
 | Decisión | Se necesita antes de |
 |---|---|
-| Vulkan o CUDA | Fase 1, con los resultados de la fase 0 |
 | Nombre comercial de la app | Fase 7 |
 
 ## Reglas de trabajo

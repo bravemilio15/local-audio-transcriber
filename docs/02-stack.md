@@ -7,7 +7,7 @@
 | Núcleo, captura y motor | Rust | — |
 | App de escritorio | Tauri 2 | Slint |
 | Interfaz | Svelte 5, TypeScript, Tailwind CSS | — |
-| Motor de inferencia | transcribe.cpp 0.6, con Vulkan o CUDA según las mediciones | sherpa-onnx |
+| Motor de inferencia | transcribe.cpp 0.6, con Vulkan | sherpa-onnx |
 | Voz a texto | Cohere Transcribe 2, Q8 | Qwen3-ASR 1.7B |
 | Voz a texto, modo ligero | Cohere Transcribe 2 Nano | Whisper large-v3 INT8 |
 | Personas | Nemotron 3 Diarization, Q8 | Streaming Sortformer v2.1 |
@@ -37,7 +37,29 @@
 | CED-Tiny | 6,7 MB (ONNX) | Sonidos | Apache 2.0 |
 | Silero VAD v6 | Pocos MB | Voz y silencio | MIT |
 
-La documentación del motor midió 2,5 GB para Cohere Q8 y 0,59 GB para Nano Q8 con Vulkan, en otro equipo. Falta medirlo en la RTX 5070.
+## Mediciones
+
+Hechas el 31 de diciembre de 2026 con [`benchmarks/fase0`](../benchmarks/fase0/README.md): RTX 5070 Laptop de 8 GB, Windows 11, Vulkan, con Genshin Impact abierto.
+
+| | Cohere Q8 | Nano Q8 |
+|---|---|---|
+| Error en 60 frases leídas de FLEURS `es_419` | 2,31 % | 3,54 % |
+| Charla de 19,7 min | 27,2 s (43x) | 11,1 s (106x) |
+| VRAM añadida, máximo | 2,9 GB | 0,9 GB |
+| Carga y preparación | 3,1 s | 0,8 s |
+| Texto inventado en un audio de solo ruido | Ninguno | Ninguno |
+
+| Personas (Nemotron) | Detectadas | Observación |
+|---|---|---|
+| Entrevista | 2 | |
+| Mezcla de ocho voces | 8 | |
+| Charla de dos ponentes | 4 | Dos suman casi todo el tiempo; las otras hablan 25 s y 1 s |
+
+- La VRAM es la diferencia total de la GPU, así que incluye lo que varíe el juego.
+- Parte de los errores son diferencias de escritura (`Michele` y `Michelle`). Son pocas frases y de lectura limpia.
+- En dos minutos de un directo real, con jerga mexicana y habla rápida, ambos dieron un texto comprensible y Cohere resolvió mejor varias frases dudosas. No hay porcentaje, porque no existe un texto de referencia.
+- La primera transcripción tras instalar fue mucho más lenta (6x), probablemente por la preparación de la GPU. La app debe hacerla al cargar el modelo.
+- No se midió el efecto en los FPS del juego ni el acierto de la separación de personas (DER).
 
 ## Licencias
 
@@ -58,7 +80,7 @@ La app incluirá una pantalla con estos avisos. Si la licencia de CED-Tiny gener
 
 **Cohere Transcribe 2.** Menor error en español entre los modelos abiertos comparables en FLEURS: 2,06 % frente a 2,53 % de Whisper large-v3 y 2,73 % de Qwen3-ASR 1.7B [7]. Da el tiempo de cada palabra, necesario para asignar texto a personas. Las cifras son del fabricante y de lectura limpia: **no hay pruebas independientes con español espontáneo**. Por eso el modelo es intercambiable y Qwen3-ASR 1.7B compite en las pruebas: tuvo 10,0 % de error en videos de YouTube en español, frente a 15,7 % de Whisper [12].
 
-**Vulkan o CUDA.** El motor ya viene compilado para Windows con ambos. Vulkan funciona con NVIDIA, AMD e Intel y no obliga a repartir las librerías de CUDA, así que se prefiere si la diferencia de velocidad es pequeña. Se decide en la fase 0.
+**Vulkan.** Funciona con NVIDIA, AMD e Intel y no obliga a repartir las librerías de CUDA. En la fase 0 transcribió 43 veces más rápido que el audio con el modelo grande, suficiente para la app, así que CUDA no se midió. El motor queda detrás de un puerto: cambiarlo no afecta al resto.
 
 **Sin NVIDIA.** Se usa Nano por Vulkan y, si no hay GPU útil, por CPU, donde necesita menos de 1 GB de RAM.
 
