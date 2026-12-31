@@ -239,8 +239,8 @@ fn start_microphone(app: AppHandle, state: State<AppState>) -> Answer<()> {
         Job::New {
             main,
             mic: None,
-            title: "Micrófono".into(),
-            source: "Micrófono".into(),
+            title: "Conversación".into(),
+            source: "el micrófono".into(),
         },
     )?)
 }
