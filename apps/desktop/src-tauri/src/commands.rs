@@ -7,11 +7,15 @@ use std::{
 use application::*;
 use domain::{SAMPLE_RATE, Segment, Track, to_srt, to_txt};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State, ipc::Invoke};
+use tauri::{
+    AppHandle, Emitter, Manager, State,
+    ipc::{Invoke, InvokeBody, Request},
+};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::{
+    queue,
     sessions::{Job, Snapshot, start},
     state::AppState,
     tray,
@@ -59,7 +63,11 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         prepare_model,
         start_app,
         start_microphone,
-        start_file,
+        add_files,
+        paste,
+        add_audio,
+        queue_view,
+        clear_queue,
         control,
         list,
         open,
@@ -147,13 +155,17 @@ fn boot(app: AppHandle, state: State<AppState>) -> Answer<Boot> {
 }
 
 #[tauri::command(async)]
-fn unlock(state: State<AppState>, code: String) -> Answer<()> {
-    Ok(state.unlock(&code)?)
+fn unlock(app: AppHandle, state: State<AppState>, code: String) -> Answer<()> {
+    state.unlock(&code)?;
+    queue::next(&app);
+    Ok(())
 }
 
 #[tauri::command(async)]
-fn start_over(state: State<AppState>) -> Answer<()> {
-    Ok(state.start_over()?)
+fn start_over(app: AppHandle, state: State<AppState>) -> Answer<()> {
+    state.start_over()?;
+    queue::next(&app);
+    Ok(())
 }
 
 #[tauri::command(async)]
@@ -246,17 +258,45 @@ fn start_microphone(app: AppHandle, state: State<AppState>) -> Answer<()> {
 }
 
 #[tauri::command(async)]
-fn start_file(app: AppHandle, path: PathBuf) -> Answer<()> {
-    let main = Box::new(media_files::FileSource::open(&path)?);
-    Ok(start(
-        &app,
-        Job::New {
-            main,
-            mic: None,
-            title: title_from_file(&path.to_string_lossy()),
-            source: "Archivo".into(),
-        },
-    )?)
+fn add_files(app: AppHandle, paths: Vec<PathBuf>) {
+    queue::add_files(&app, paths);
+}
+
+/// Añade los archivos copiados con Ctrl+C. Devuelve cuántos había.
+#[tauri::command(async)]
+fn paste(app: AppHandle) -> usize {
+    let copied = arboard::Clipboard::new().and_then(|mut c| c.get().file_list()).unwrap_or_default();
+    let count = copied.len();
+    if count > 0 {
+        queue::add_files(&app, copied);
+    }
+    count
+}
+
+/// Un audio pegado que no existe como archivo: llega entero, y su nombre en una cabecera.
+#[tauri::command(async)]
+fn add_audio(app: AppHandle, request: Request<'_>) -> Answer<()> {
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err(Error::Other("no llegó ningún audio".into()).into());
+    };
+    let name = request
+        .headers()
+        .get("name")
+        .map(|n| percent_encoding::percent_decode(n.as_bytes()).decode_utf8_lossy().into_owned());
+    let name = name.filter(|n| !n.is_empty()).unwrap_or_else(|| "Audio pegado".into());
+    let audio = media_files::FileSource::from_bytes(bytes.clone(), &name);
+    queue::add(&app, [(name, audio)]);
+    Ok(())
+}
+
+#[tauri::command(async)]
+fn queue_view(state: State<AppState>) -> queue::View {
+    queue::view(&state)
+}
+
+#[tauri::command(async)]
+fn clear_queue(app: AppHandle) {
+    queue::clear(&app);
 }
 
 #[tauri::command(async)]
@@ -483,6 +523,7 @@ fn download(app: AppHandle, state: State<AppState>, large: bool) -> Answer<()> {
                 error: error.filter(|_| !cancelled),
             },
         );
+        queue::next(&app);
     });
     Ok(())
 }
@@ -496,7 +537,7 @@ fn cancel_download(state: State<AppState>) {
 #[tauri::command(async)]
 fn import_models(app: AppHandle, state: State<AppState>, folder: PathBuf) -> Answer<usize> {
     let mut last = std::time::Instant::now();
-    Ok(state.models.import(&folder, &mut |done, total| {
+    let found = state.models.import(&folder, &mut |done, total| {
         if last.elapsed() > Duration::from_millis(150) {
             last = std::time::Instant::now();
             let _ = app.emit(
@@ -509,7 +550,9 @@ fn import_models(app: AppHandle, state: State<AppState>, folder: PathBuf) -> Ans
                 },
             );
         }
-    })?)
+    })?;
+    queue::next(&app);
+    Ok(found)
 }
 
 /// Conecta la extensión con la app y abre su carpeta para instalarla.

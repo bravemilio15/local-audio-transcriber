@@ -66,8 +66,8 @@
   const icon = (a: AppInfo): IconName => (BROWSERS.includes(a.process.toLowerCase()) ? 'browser' : /discord|teams|zoom|whatsapp/i.test(a.process) ? 'headset' : 'app');
 
   async function chooseFile() {
-    const path = await open({ title: 'Elegir un audio o video', filters: [{ name: 'Audio y video', extensions: ['ogg', 'opus', 'oga', 'mp3', 'm4a', 'aac', 'wav', 'flac', 'mp4', 'mov', 'mkv', 'webm'] }] });
-    if (path) await app.beginFile(path);
+    const paths = await open({ multiple: true, title: 'Elegir audios o videos', filters: [{ name: 'Audio y video', extensions: ['ogg', 'opus', 'oga', 'mp3', 'm4a', 'aac', 'wav', 'flac', 'mp4', 'mov', 'mkv', 'webm'] }] });
+    if (paths?.length) await app.addFiles(paths);
   }
   function go() {
     if (chosen === 'file') return void chooseFile();
@@ -122,7 +122,7 @@
       </button>
     {/if}
     <button type="button" role="radio" class={['e d4 source', chosen === 'file' && 'on']} aria-checked={chosen === 'file'} onclick={() => pick('file')}>
-      <Icon name="file" size={24} /><span class="grow"><b>Un audio o video</b><small>Desde tus archivos, o suéltalo en la ventana</small></span>
+      <Icon name="file" size={24} /><span class="grow"><b>Un audio o video</b><small>Elígelo, suéltalo en la ventana o pégalo con Ctrl+V</small></span>
     </button>
   </div>
   {#if windows && !apps.length}<p class="small soft hint">Cuando algo suene en tu PC aparecerá aquí.</p>{/if}

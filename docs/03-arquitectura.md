@@ -91,7 +91,9 @@ La exportación a TXT y SRT no es un puerto: es una función pura del dominio.
 2. `media-files` convierte el archivo a 16 kHz mono.
 3. El motor transcribe, separa personas y marca sonidos.
 4. `storage-sqlite` guarda los segmentos.
-5. La interfaz recibe solo texto y tiempos; el audio nunca pasa por ella.
+5. La interfaz recibe solo texto y tiempos. La excepción es un audio pegado que no existe como archivo.
+
+Los audios que llegan de fuera (Abrir con, clic derecho, soltar, pegar) entran en una fila en memoria y se abren al recibirlos, porque WhatsApp entrega copias temporales. La fila avanza cuando termina la sesión en curso; uno que no se puede leer se informa y no detiene a los demás. El instalador registra la app solo para el usuario y sin cambiar los programas predeterminados ([`installer.nsh`](../apps/desktop/src-tauri/installer.nsh)).
 
 ## Flujo: captura en vivo
 
@@ -100,6 +102,8 @@ La exportación a TXT y SRT no es un puerto: es una función pura del dominio.
 3. Cada bloque de audio se escribe cifrado, se transcribe y se guarda su texto.
 4. Al detener, se procesa lo pendiente y se ejecutan personas y sonidos sobre el audio guardado.
 5. Al terminar, el audio se borra, salvo que el usuario haya elegido conservarlo.
+
+WhatsApp y otras apps suenan desde un proceso de Edge (WebView2) que Windows no incluye al capturar la app: entrega silencio, sin error. Por eso se compara lo capturado con el medidor de volumen de la app y, si hace falta, se pasa al proceso que suena.
 
 ## Dos pistas: la app y el micrófono
 

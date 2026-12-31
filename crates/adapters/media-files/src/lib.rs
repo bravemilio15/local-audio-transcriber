@@ -1,6 +1,10 @@
 //! Lee audios y videos, por partes, y los entrega en mono a 16 kHz.
 
-use std::{fs::File, io::ErrorKind, path::Path};
+use std::{
+    fs::File,
+    io::{Cursor, ErrorKind},
+    path::Path,
+};
 
 use application::{AudioSource, Block, Error, Result};
 use domain::SAMPLE_RATE;
@@ -12,7 +16,7 @@ use symphonia::core::{
     },
     errors::Error as MediaError,
     formats::{FormatReader, TrackType, probe::Hint},
-    io::MediaSourceStream,
+    io::{MediaSource, MediaSourceStream},
 };
 
 /// Lo que muestra el selector de archivos.
@@ -48,11 +52,20 @@ impl FileSource {
             ErrorKind::PermissionDenied => Error::Audio("Windows no permite abrir ese archivo".into()),
             _ => audio(e),
         })?;
+        Self::read(Box::new(file), path)
+    }
+
+    /// Un audio que llegó sin archivo, como el que se pega. No se escribe en el disco.
+    pub fn from_bytes(bytes: Vec<u8>, name: &str) -> Result<Self> {
+        Self::read(Box::new(Cursor::new(bytes)), Path::new(name))
+    }
+
+    fn read(media: Box<dyn MediaSource>, name: &Path) -> Result<Self> {
         let mut hint = Hint::new();
-        if let Some(e) = path.extension().and_then(|e| e.to_str()) {
+        if let Some(e) = name.extension().and_then(|e| e.to_str()) {
             hint.with_extension(e);
         }
-        let stream = MediaSourceStream::new(Box::new(file), Default::default());
+        let stream = MediaSourceStream::new(media, Default::default());
         let format = symphonia::default::get_probe()
             .probe(&hint, stream, Default::default(), Default::default())
             .map_err(|_| Error::Audio("no reconozco este tipo de archivo".into()))?;
@@ -226,6 +239,14 @@ mod tests {
             out.extend(a);
         }
         (out, f.total_ms())
+    }
+
+    #[test]
+    fn lee_un_audio_pegado() {
+        let bytes = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/public/tono.ogg")).unwrap();
+        let mut f = FileSource::from_bytes(bytes, "").unwrap();
+        assert!(matches!(f.next().unwrap(), Block::Audio(a) if !a.is_empty()));
+        assert!(FileSource::from_bytes(b"hola".to_vec(), "nota.txt").is_err());
     }
 
     #[test]

@@ -25,6 +25,11 @@ class App {
   download = $state<Download | null>(null);
   update = $state<string | null>(null);
   document = $state<number | null>(null);
+  /** Audios que esperan su turno. */
+  waiting = $state<string[]>([]);
+  /** Audios guardados seguidos, uno tras otro. */
+  batch = $state(0);
+  private following = false;
   dark = $state(false);
   private system = matchMedia('(prefers-color-scheme: dark)');
 
@@ -36,9 +41,11 @@ class App {
       listen<string>('failed', (e) => this.fail({ code: 'other', message: e.payload })),
       listen('cancelled', () => this.reset('capture')),
       listen<Download>('download', (e) => this.onDownload(e.payload)),
+      listen('queue', () => this.readQueue()),
       listen<string>('update', (e) => (this.update = e.payload)),
     ]);
     await this.load();
+    await this.readQueue();
   }
 
   async load() {
@@ -60,7 +67,9 @@ class App {
   /** La ventana se abrió con algo ya en marcha: recupera lo que lleva. */
   private async join(active: Active) {
     this.active = active;
-    this.screen = 'live';
+    // Si otro audio empieza solo, no se interrumpe lo que la persona está leyendo.
+    if (!this.following || !['history', 'detail', 'settings'].includes(this.screen)) this.screen = 'live';
+    this.following = false;
     if (active.session !== null) {
       const doc = await api.open(active.session);
       this.lines = insert(doc.segments, this.lines).slice(-LIVE_LINES);
@@ -78,12 +87,18 @@ class App {
     this.go('detail');
   }
 
-  async begin(start: () => Promise<void>, active: Active) {
+  private clean() {
     this.lines = [];
     this.elapsed = this.done = 0;
-    this.total = this.saved = this.error = null;
+    this.total = this.saved = null;
     this.notices = [];
     this.step = 'text';
+  }
+
+  async begin(start: () => Promise<void>, active: Active) {
+    this.clean();
+    this.error = null;
+    this.batch = 0;
     try {
       this.active = active;
       this.screen = 'live';
@@ -97,9 +112,30 @@ class App {
     return this.begin(() => api.startApp(source), { title: source.name, source: source.name, mic: this.settings.mic, live: true, paused: false, muted: false, session: null });
   }
 
-  beginFile(path: string) {
-    const title = path.split(/[\\/]/).pop() ?? path;
-    return this.begin(() => api.startFile(path), { title, source: 'Archivo', mic: false, live: false, paused: false, muted: false, session: null });
+  /** Audios elegidos, soltados o pegados: empiezan ya o esperan su turno. */
+  async addFiles(paths: string[]) {
+    this.error = null;
+    await api.addFiles(paths);
+  }
+
+  /** Lo copiado puede ser un archivo o un audio que solo existe en el portapapeles. */
+  async paste(files: File[]) {
+    try {
+      this.error = null;
+      if (await api.paste()) return;
+      for (const f of files) await api.addAudio(f.name, await f.arrayBuffer());
+      if (!files.length) this.error = { code: 'other', message: 'Lo que copiaste no es un audio ni un video.' };
+    } catch (e) {
+      this.error = failure(e);
+    }
+  }
+
+  private async readQueue() {
+    const { waiting, problem } = await api.queue();
+    this.waiting = waiting;
+    if (problem) this.error = { code: 'other', message: problem };
+    // Se vació la espera justo cuando terminaba otro audio.
+    if (!waiting.length && !this.active && this.saved && this.screen === 'processing') this.screen = 'saved';
   }
 
   resume(s: SessionInfo) {
@@ -131,6 +167,7 @@ class App {
 
   private reset(screen: Screen) {
     this.active = null;
+    this.following = this.waiting.length > 0;
     this.level = { main: 0, mic: 0 };
     if (this.screen === 'live' || this.screen === 'processing') this.screen = screen;
   }
@@ -151,8 +188,12 @@ class App {
   private onProgress(p: Progress) {
     switch (p.type) {
       case 'started':
+        // Empezó desde el navegador o con un archivo: la ventana aún no lo sabe.
+        if (!this.active) {
+          this.clean();
+          if (!this.following) this.batch = 0;
+        }
         this.total = p.totalMs;
-        // Empezó desde el navegador: la ventana aún no lo sabe.
         if (!this.active) void api.boot().then((b) => b.active && this.join(b.active));
         else this.active.session = p.session;
         break;
@@ -177,7 +218,9 @@ class App {
           this.reset('capture');
           this.error = { code: 'engine', message: p.message ?? 'La transcripción no terminó.' };
         } else {
-          this.reset('saved');
+          this.batch += 1;
+          // Con otro en espera se pasa directo a él.
+          this.reset(this.waiting.length ? 'processing' : 'saved');
         }
     }
   }

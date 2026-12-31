@@ -4,7 +4,7 @@ use application::*;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::{state::AppState, tray};
+use crate::{queue, state::AppState, tray};
 
 /// La transcripción en curso. Solo hay una a la vez.
 pub struct Active {
@@ -51,6 +51,8 @@ pub enum Job {
         source: String,
     },
     Resume(SessionInfo),
+    /// El primero de los audios en espera.
+    Next,
 }
 
 pub fn start(app: &AppHandle, job: Job) -> Result<()> {
@@ -58,15 +60,29 @@ pub fn start(app: &AppHandle, job: Job) -> Result<()> {
     let library = state.library()?;
     let settings = state.settings();
     let controls = Arc::new(Controls::default());
-    let (title, source, mic, live) = match &job {
-        Job::New { main, mic, title, source } => (title.clone(), source.clone(), mic.is_some(), main.live()),
-        Job::Resume(s) => (s.title.clone(), s.source.clone(), false, false),
-    };
-    {
+    let (job, title, source, mic) = {
         let mut active = state.active.lock().unwrap();
         if active.is_some() {
             return Err(Error::Other("Ya hay una transcripción en curso.".into()));
         }
+        // Con el turno asegurado se saca de la espera: así nunca se pierde un audio.
+        let job = match job {
+            Job::Next => match state.queue.lock().unwrap().waiting.pop_front() {
+                Some(w) => Job::New {
+                    main: w.audio,
+                    mic: None,
+                    title: w.title,
+                    source: "Archivo".into(),
+                },
+                None => return Ok(()),
+            },
+            job => job,
+        };
+        let (title, source, mic, live) = match &job {
+            Job::New { main, mic, title, source } => (title.clone(), source.clone(), mic.is_some(), main.live()),
+            Job::Resume(s) => (s.title.clone(), s.source.clone(), false, false),
+            Job::Next => unreachable!("se cambió arriba"),
+        };
         *active = Some(Active {
             controls: controls.clone(),
             title: title.clone(),
@@ -75,7 +91,8 @@ pub fn start(app: &AppHandle, job: Job) -> Result<()> {
             live,
             session: None,
         });
-    }
+        (job, title, source, mic)
+    };
     let options = RunOptions {
         new: NewSession { title, source, mic },
         quality: settings.quality,
@@ -110,6 +127,7 @@ pub fn start(app: &AppHandle, job: Job) -> Result<()> {
         let result = match job {
             Job::New { main, mic, .. } => run(deps, main, mic, &options, &controls),
             Job::Resume(s) => recover(deps, s.id, &options, &controls),
+            Job::Next => unreachable!("se cambió arriba"),
         };
         *state.active.lock().unwrap() = None;
         if let Err(e) = result {
@@ -118,6 +136,7 @@ pub fn start(app: &AppHandle, job: Job) -> Result<()> {
             let _ = app.emit("cancelled", ());
         }
         tray::update(&app);
+        queue::next(&app);
     });
     Ok(())
 }

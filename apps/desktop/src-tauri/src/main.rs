@@ -4,9 +4,12 @@
 mod bridge;
 mod commands;
 mod engine;
+mod queue;
 mod sessions;
 mod state;
 mod tray;
+
+use std::path::Path;
 
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
@@ -39,9 +42,15 @@ pub fn show_window(app: &tauri::AppHandle) {
 
 fn main() {
     let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, folder| {
             if !args.iter().any(|a| a == BACKGROUND) {
                 show_window(app);
+            }
+            let files = queue::files(args.into_iter().map(Into::into), Path::new(&folder));
+            if !files.is_empty() {
+                // Este aviso llega en el hilo de la ventana: no se puede hacer esperar.
+                let app = app.clone();
+                std::thread::spawn(move || queue::add_files(&app, files));
             }
         }))
         .plugin(tauri_plugin_autostart::Builder::new().args([BACKGROUND]).build())
@@ -55,6 +64,10 @@ fn main() {
             engine::release_when_idle(handle.clone());
             if !std::env::args().any(|a| a == BACKGROUND) {
                 show_window(&handle);
+            }
+            let files = queue::files(std::env::args_os(), &std::env::current_dir().unwrap_or_default());
+            if !files.is_empty() {
+                std::thread::spawn(move || queue::add_files(&handle, files));
             }
             Ok(())
         })

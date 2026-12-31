@@ -86,7 +86,7 @@ def main():
         settings = app.call("boot")["ok"]["settings"]
         assert app.call("save_settings", settings=settings | {"keepAudio": True}) == {"ok": None}
 
-        assert app.call("start_file", path=str(note)) == {"ok": None}
+        assert app.call("add_files", paths=[str(note)]) == {"ok": None}
         seen = app.wait("Cifrado en este equipo")
         assert any("El motor se cerró" in t for t in seen), "avisa cuando el motor se cae, y se recupera"
 
@@ -106,7 +106,20 @@ def main():
         app.call("restore", id=session)
         assert len(app.call("list", search="")["ok"]) == 1
 
-        assert "error" in app.call("start_file", path="/no/existe.ogg")
+        # Como hace Windows con "Abrir con": otra ejecución que entrega sus archivos a la primera.
+        (work / "roto.ogg").write_text("esto no es un audio")
+        for name in ("Uno.ogg", "Dos.ogg"):
+            shutil.copy(note, work / name)
+        subprocess.run([work / "transcriptor-local", "Uno.ogg", "roto.ogg", "Dos.ogg"], cwd=work, timeout=30, check=True)
+        seen = app.wait("2 audios guardados", 90)
+        assert any("Sigue otro audio" in t and "Dos" in t for t in seen), "muestra lo que espera"
+        assert "roto.ogg" in seen[-1], "explica cuál no pudo leer, sin detener a los demás"
+        assert {s["title"] for s in app.call("list", search="")["ok"]} == {"Nota de voz", "Uno", "Dos"}
+        app.click("Ver en el historial")
+
+        app.js("""const d = new DataTransfer(); d.items.add(new File([new Uint8Array([1, 2, 3])], 'Pegado ñ.ogg'));
+        document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }))""")
+        app.wait("Pegado ñ.ogg", 10)
         assert "error" in app.call("unlock", code="equivocado")
         saved = b"".join(p.read_bytes() for p in data.rglob("*") if p.is_file() and "models" not in p.parts and p.suffix in (".db", ".db-wal", ".audio"))
         assert saved and b"segunda persona" not in saved, "lo guardado no se puede leer"

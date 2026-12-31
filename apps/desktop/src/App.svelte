@@ -3,6 +3,7 @@
   import { api } from './lib/api';
   import Icon, { type IconName } from './parts/Icon.svelte';
   import Message from './parts/Message.svelte';
+  import Waiting from './parts/Waiting.svelte';
   import Capture from './screens/Capture.svelte';
   import Detail from './screens/Detail.svelte';
   import History from './screens/History.svelte';
@@ -29,18 +30,29 @@
     if (!('__TAURI_INTERNALS__' in window)) return;
     const listening = import('@tauri-apps/api/webview').then(({ getCurrentWebview }) =>
       getCurrentWebview().onDragDropEvent(({ payload }) => {
-        const free = !app.active && !['welcome', 'locked', 'loading'].includes(app.screen);
+        const free = !['locked', 'loading'].includes(app.screen);
         if (payload.type === 'enter') dropping = free;
         else if (payload.type === 'leave') dropping = false;
         else if (payload.type === 'drop') {
           dropping = false;
-          if (free && payload.paths[0]) void app.beginFile(payload.paths[0]);
+          if (free && payload.paths.length) void app.addFiles(payload.paths);
         }
       }),
     );
     return () => void listening.then((stop) => stop());
   });
+
+  function paste(e: ClipboardEvent) {
+    const files = [...(e.clipboardData?.files ?? [])];
+    // En un campo de texto se pega como siempre.
+    const writing = (e.target as HTMLElement).closest('input, textarea, [contenteditable]');
+    if ((writing && !files.length) || ['locked', 'loading'].includes(app.screen)) return;
+    e.preventDefault();
+    void app.paste(files);
+  }
 </script>
+
+<svelte:window onpaste={paste} />
 
 {#if app.screen === 'loading'}
   <div></div>
@@ -91,6 +103,7 @@
         {:else if app.screen === 'settings'}<Settings />
         {/if}
       {/key}
+      {#if app.waiting.length}<Waiting />{/if}
     </main>
   </div>
 {/if}
@@ -99,8 +112,8 @@
   <div class="drop-zone fade">
     <div class="grow-in">
       <svg class="float" width="104" height="112" viewBox="9 7 46 50" aria-hidden="true"><path d="M21 10H36L49 23V48A6 6 0 0 1 43 54H21A6 6 0 0 1 15 48V16A6 6 0 0 1 21 10Z" fill="var(--ac)" /><path d="M22.5 37V39M28.8 31V45M35.1 34.5V41.5M41.4 37V39" stroke="var(--on)" stroke-width="4" stroke-linecap="round" fill="none" /></svg>
-      <h1>Suelta aquí tu audio o video</h1>
-      <p>Notas de voz de WhatsApp, MP3, MP4. Puede durar horas.</p>
+      <h1>Suelta aquí tus audios o videos</h1>
+      <p>Notas de voz de WhatsApp, MP3, MP4. Pueden durar horas.</p>
     </div>
   </div>
 {/if}
