@@ -124,7 +124,7 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends \
             libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libpulse-dev libdbus-1-dev cmake \
             glslc libvulkan-dev spirv-headers \
-            webkit2gtk-driver gnome-keyring dbus-x11 xvfb ffmpeg imagemagick \
+            desktop-file-utils webkit2gtk-driver gnome-keyring dbus-x11 xvfb ffmpeg imagemagick \
             pipewire pipewire-pulse wireplumber pulseaudio-utils
           [ -x ~/.cargo/bin/tauri-driver ] || cargo install tauri-driver --locked
       - name: Motor, puente del navegador y linea de comandos
