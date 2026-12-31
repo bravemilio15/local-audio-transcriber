@@ -11,7 +11,7 @@ use std::{
 
 use application::{Ball, TranscriptRepository};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
 
 use crate::state::AppState;
 
@@ -20,8 +20,11 @@ pub const PANEL: &str = "panel";
 
 /// Ventana de la bolita y su centro, en unidades lógicas. Sobra espacio para las ondas y la hora.
 const WINDOW: (f64, f64) = (164.0, 152.0);
-const CENTER: (f64, f64) = (82.0, 62.0);
+pub const CENTER: (f64, f64) = (82.0, 62.0);
 const RADIUS: f64 = 28.0;
+/// En Linux la bolita solo siente el cursor hasta esta distancia de su centro.
+#[cfg(target_os = "linux")]
+pub const REACH: f64 = RADIUS + 6.0;
 /// Distancia al borde cuando está pegada, y desde dónde se pega.
 const MARGIN: f64 = 12.0;
 const SNAP: f64 = 70.0;
@@ -41,12 +44,12 @@ const HIDE_AFTER: Duration = Duration::from_millis(2500);
 /// El panel cerrado se descarta para liberar su memoria.
 const FORGET_PANEL: Duration = Duration::from_secs(60);
 
-type Point = (f64, f64);
+pub type Point = (f64, f64);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Screen {
-    x: f64,
-    y: f64,
+pub struct Screen {
+    pub x: f64,
+    pub y: f64,
     w: f64,
     h: f64,
     scale: f64,
@@ -123,6 +126,17 @@ fn screens(app: &AppHandle) -> Vec<Screen> {
         .map(|m| {
             // Sin contar la barra de tareas.
             let a = m.work_area();
+            #[cfg(target_os = "linux")]
+            if crate::place::layered() {
+                let k = m.scale_factor();
+                return Screen {
+                    x: a.position.x as f64 / k,
+                    y: a.position.y as f64 / k,
+                    w: a.size.width as f64 / k,
+                    h: a.size.height as f64 / k,
+                    scale: 1.0,
+                };
+            }
             Screen {
                 x: a.position.x as f64,
                 y: a.position.y as f64,
@@ -227,7 +241,7 @@ fn state(app: &AppHandle) -> std::sync::MutexGuard<'_, Inner> {
     app.state::<AppState>().inner().floating.0.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn build(app: &AppHandle, label: &str, size: (f64, f64)) -> tauri::Result<()> {
+fn build(app: &AppHandle, label: &'static str, size: (f64, f64)) -> tauri::Result<()> {
     let private = app.state::<AppState>().settings().ball_private;
     let window = WebviewWindowBuilder::new(app, label, WebviewUrl::default())
         .title(if label == BALL {
@@ -250,14 +264,31 @@ fn build(app: &AppHandle, label: &str, size: (f64, f64)) -> tauri::Result<()> {
         .focusable(label == PANEL)
         .visible(false)
         .build()?;
+    #[cfg(target_os = "linux")]
+    {
+        let _ = window;
+        crate::place::dress(app, label, size);
+    }
+    #[cfg(not(target_os = "linux"))]
     if label == BALL {
         window.set_ignore_cursor_events(true)?;
     }
     Ok(())
 }
 
-fn window_corner(center: Point, scale: f64) -> PhysicalPosition<i32> {
-    PhysicalPosition::new((center.0 - CENTER.0 * scale).round() as i32, (center.1 - CENTER.1 * scale).round() as i32)
+fn window_corner(center: Point, scale: f64) -> Point {
+    (center.0 - CENTER.0 * scale, center.1 - CENTER.1 * scale)
+}
+
+/// `held`: la llevan en la mano.
+fn put(app: &AppHandle, label: &'static str, corner: Point, _screen: Screen, _held: bool) {
+    #[cfg(target_os = "linux")]
+    if crate::place::layered() {
+        return crate::place::put(app, label, corner, _screen, _held);
+    }
+    if let Some(w) = app.get_webview_window(label) {
+        let _ = w.set_position(PhysicalPosition::new(corner.0.round() as i32, corner.1.round() as i32));
+    }
 }
 
 fn look(app: &AppHandle, s: &Inner) {
@@ -291,10 +322,13 @@ fn save_place(app: &AppHandle) {
 /// Un paso del movimiento. Devuelve cuánto esperar hasta el siguiente.
 fn step(app: &AppHandle, dt: f64) -> Duration {
     let slow = Duration::from_millis(40);
-    let Some(window) = app.get_webview_window(BALL) else { return slow };
+    let Some(_window) = app.get_webview_window(BALL) else { return slow };
+    #[cfg(not(target_os = "linux"))]
     let cursor = app.cursor_position().ok().map(|p| (p.x, p.y));
     let mut guard = state(app);
     let s = &mut *guard;
+    #[cfg(target_os = "linux")]
+    let cursor = crate::place::cursor(s.held.is_some());
     let Some(screen) = screen_of(s.at, &s.screens) else { return slow };
     let stuck = |s: &Inner| s.wall.as_ref().is_some_and(|w| w.stuck);
     let before = (s.hover, s.held.is_some(), s.hidden, stuck(s));
@@ -388,7 +422,7 @@ fn step(app: &AppHandle, dt: f64) -> Duration {
         s.wall = None;
     }
     if moving || arrived {
-        let _ = window.set_position(window_corner(s.at, screen.scale));
+        put(app, BALL, window_corner(s.at, screen.scale), screen, s.held.is_some());
     }
     if moving || arrived || warming || forget {
         let wall = wall.filter(|_| !forget);
@@ -404,8 +438,9 @@ fn step(app: &AppHandle, dt: f64) -> Duration {
     }
     let now = (s.hover, s.held.is_some(), s.hidden, stuck(s));
     if now != before {
+        #[cfg(not(target_os = "linux"))]
         if now.0 != before.0 {
-            let _ = window.set_ignore_cursor_events(!now.0);
+            let _ = _window.set_ignore_cursor_events(!now.0);
         }
         look(app, s);
     }
@@ -474,10 +509,8 @@ fn keep(app: &AppHandle) {
         s.speed = (0.0, 0.0);
         s.placed = true;
         s.hover = false;
-        if let Some(w) = app.get_webview_window(BALL) {
-            let scale = screen_of(s.at, &s.screens).unwrap().scale;
-            let _ = w.set_position(window_corner(s.at, scale));
-        }
+        let screen = screen_of(s.at, &s.screens).unwrap();
+        put(app, BALL, window_corner(s.at, screen.scale), screen, false);
     }
     let forget = !s.open && !s.hover && s.closed.is_none_or(|t| t.elapsed() > FORGET_PANEL);
     if forget && let Some(w) = app.get_webview_window(PANEL) {
@@ -533,10 +566,18 @@ pub fn ball_grab(app: AppHandle, x: f64, y: f64) {
 /// `speed`: a qué velocidad la soltaron, hacia la derecha, en unidades lógicas por segundo.
 #[tauri::command(async)]
 pub fn ball_drop(app: AppHandle, speed: f64) {
+    // En Linux la página no sabe dónde está en la pantalla.
+    #[cfg(target_os = "linux")]
+    let speed = {
+        let _ = speed;
+        crate::place::thrown()
+    };
     {
         let mut s = state(&app);
-        if s.held.take().is_none() {
-            return;
+        let Some(_grip) = s.held.take() else { return };
+        #[cfg(target_os = "linux")]
+        if let Some(c) = crate::place::cursor(true) {
+            s.to = (c.0 - _grip.0, c.1 - _grip.1);
         }
         if let Some(screen) = screen_of(s.to, &s.screens) {
             if s.wall.as_ref().is_some_and(|w| w.stuck) {
@@ -550,6 +591,11 @@ pub fn ball_drop(app: AppHandle, speed: f64) {
                 s.wall = None;
                 s.to = screen.settle(s.to);
             }
+        }
+        // En la mano seguía en la pantalla de la que salió; ahora puede cambiar a la que la soltaron.
+        #[cfg(target_os = "linux")]
+        if let Some(screen) = screen_of(s.at, &s.screens) {
+            put(&app, BALL, window_corner(s.at, screen.scale), screen, false);
         }
         look(&app, &s);
     }
@@ -650,6 +696,8 @@ pub fn close(app: &AppHandle) {
         if let Some(w) = app.get_webview_window(PANEL) {
             let _ = w.hide();
         }
+        #[cfg(target_os = "linux")]
+        crate::place::curtain(app, false);
         let _ = app.emit_to(BALL, "panel", false);
     }
 }
@@ -665,18 +713,23 @@ fn panel_corner(ball: Point, height: f64, m: Screen) -> Point {
 
 fn show(app: &AppHandle) {
     let Some(w) = app.get_webview_window(PANEL) else { return };
-    let (corner, height) = {
+    let (corner, height, screen) = {
         let s = state(app);
         let Some(m) = screen_of(s.to, &s.screens) else { return };
         if !s.open || !s.ready {
             return;
         }
         let height = s.height + SHADOW * 2.0;
-        (panel_corner(m.inside(s.to), height, m), height)
+        (panel_corner(m.inside(s.to), height, m), height, m)
     };
-    let _ = w.set_position(PhysicalPosition::new(corner.0.round() as i32, corner.1.round() as i32));
-    let _ = w.set_size(LogicalSize::new(PANEL_WIDTH, height));
+    put(app, PANEL, corner, screen, false);
+    #[cfg(target_os = "linux")]
+    crate::place::resize(app, PANEL, (PANEL_WIDTH, height));
+    #[cfg(not(target_os = "linux"))]
+    let _ = w.set_size(tauri::LogicalSize::new(PANEL_WIDTH, height));
     if !w.is_visible().unwrap_or(false) {
+        #[cfg(target_os = "linux")]
+        crate::place::curtain(app, true);
         let _ = w.show();
         let _ = w.set_focus();
         let _ = app.emit_to(BALL, "panel", true);

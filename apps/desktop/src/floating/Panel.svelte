@@ -1,5 +1,6 @@
 <script lang="ts">
   import { listen } from '@tauri-apps/api/event';
+  import { tick } from 'svelte';
   import { api, failure, type Active, type AppInfo, type View } from '../lib/api';
   import { app } from '../lib/app.svelte';
   import { iconOf } from '../lib/sources';
@@ -46,6 +47,10 @@
     if (!box) return;
     const watch = new ResizeObserver(() => void api.panelHeight(box!.offsetHeight));
     watch.observe(box);
+    // En Linux una ventana oculta no dibuja, y sin dibujar nadie avisa de la medida.
+    void view;
+    void apps;
+    void tick().then(() => box && api.panelHeight(box.offsetHeight));
     return () => watch.disconnect();
   });
   // La lista solo se actualiza con el panel a la vista.
@@ -94,7 +99,7 @@
     if (chosen === MIC) await app.begin(api.startMicrophone, { ...base, title: 'Conversación', source: 'el micrófono', mic: false });
     else if (selected) await app.beginApp(selected);
     starting = false;
-    if (app.error) problem = app.error.code === 'micBlocked' ? 'Windows no deja usar el micrófono. Permítelo en la ventana de la app.' : app.error.message;
+    if (app.error) problem = app.error.code === 'micBlocked' ? 'El sistema no deja usar el micrófono. Permítelo en la ventana de la app.' : app.error.message;
     else await api.panelClose();
   }
   async function control(action: 'pause' | 'mute' | 'stop') {

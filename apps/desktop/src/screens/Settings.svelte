@@ -13,7 +13,7 @@
     { key: 'sounds', name: 'Marcar música y sonidos', help: 'Anota música, risas o aplausos donde aparecen, para que el texto se entienda mejor.' },
     { key: 'keepAudio', name: 'Guardar el audio', help: 'Te deja volver a escuchar una frase. Se guarda cifrado y ocupa unos 11 MB por hora.' },
     { key: 'background', name: 'Seguir en segundo plano', help: 'Al cerrar la ventana, la app queda junto al reloj. Sin uso, no ocupa la tarjeta gráfica.' },
-    { key: 'autostart', name: 'Abrir con Windows', help: 'Arranca en segundo plano, sin mostrar la ventana.' },
+    { key: 'autostart', name: app.boot?.platform === 'windows' ? 'Abrir con Windows' : 'Abrir al iniciar sesión', help: 'Arranca en segundo plano, sin mostrar la ventana.' },
   ];
   const themes: [Settings['theme'], string][] = [['system', 'Sistema'], ['light', 'Claro'], ['dark', 'Oscuro']];
   const qualities: [Settings['quality'], string][] = [['auto', 'Automático'], ['large', 'Preciso'], ['light', 'Ligero']];
@@ -70,11 +70,11 @@
       </div>
     {/if}
   </div>
-  {#if app.boot?.platform === 'windows'}
+  {#if app.boot}
     <div class="item e d2">
       <div class="row wrap"><b>Bolita flotante</b><Help about="Bolita flotante" open={help === 'ball'} toggle={() => toggle('ball')} /><span class="grow"></span>{@render choice('Bolita flotante', balls, app.settings.ball, (v) => app.save({ ball: v as Settings['ball'], ballOffered: true }))}</div>
       {@render explain('ball', 'Queda sobre las demás ventanas para grabar con un clic. Arrástrala, lánzala contra un lado para que se quede pegada o suéltale un audio. El clic derecho muestra más opciones. No se ve sobre juegos en pantalla completa exclusiva.')}
-      {#if app.settings.ball !== 'off'}
+      {#if app.settings.ball !== 'off' && app.boot?.platform === 'windows'}
         <div class="row"><span class="grow soft">Ocultarla en capturas y al compartir pantalla</span><Switch on={app.settings.ballPrivate} label="Ocultar la bolita en capturas y al compartir pantalla" change={(ballPrivate) => app.save({ ballPrivate })} /></div>
       {/if}
     </div>
@@ -90,9 +90,9 @@
   {/each}
   <div class="item e d4">
     <div class="row"><b>Código de recuperación</b><Help about="Código de recuperación" open={help === 'code'} toggle={() => toggle('code')} /><span class="grow"></span><button type="button" class="sec" onclick={code}>Guardar código</button></div>
-    {@render explain('code', 'Si reinstalas Windows, este código es la única forma de volver a abrir tu historial. Guárdalo fuera de esta PC.')}
+    {@render explain('code', 'Si reinstalas el sistema, este código es la única forma de volver a abrir tu historial. Guárdalo fuera de esta PC.')}
   </div>
-  {#if app.boot?.platform === 'windows'}
+  {#if app.boot}
     <div class="item e d4"><div class="row"><b class="grow">Extensión del navegador</b><button type="button" class="sec" onclick={() => app.go('tab')}>Instalar</button></div></div>
   {/if}
   <div class="row wrap foot e d5">

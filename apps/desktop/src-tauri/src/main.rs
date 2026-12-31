@@ -6,6 +6,8 @@ mod bridge;
 mod commands;
 mod engine;
 mod listen;
+#[cfg(target_os = "linux")]
+mod place;
 mod queue;
 mod sessions;
 mod state;
@@ -46,6 +48,8 @@ pub fn show_window(app: &tauri::AppHandle) {
 }
 
 fn main() {
+    #[cfg(target_os = "linux")]
+    place::choose_display();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, folder| {
             if !args.iter().any(|a| a == BACKGROUND) {
@@ -67,6 +71,8 @@ fn main() {
             tray::create(&handle)?;
             bridge::listen(handle.clone());
             engine::release_when_idle(handle.clone());
+            #[cfg(target_os = "linux")]
+            place::detect();
             ball::run(handle.clone());
             if !std::env::args().any(|a| a == BACKGROUND) {
                 show_window(&handle);
