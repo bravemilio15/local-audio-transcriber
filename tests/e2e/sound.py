@@ -52,10 +52,12 @@ def main():
         w.setframerate(48000)
         w.writeframes(array("h", (int(9000 * sin(2 * pi * 1000 * i / 48000)) for i in range(48000))).tobytes())
     other = subprocess.Popen(["powershell", "-NoProfile", "-Command", f"$p = New-Object Media.SoundPlayer '{tone}'; $p.PlayLooping(); Start-Sleep 300"])
-    chat = subprocess.Popen([sys.executable, __file__, "ventana"])
+    # Con pythonw, para que Windows la vea como un programa distinto de esta prueba.
+    program = Path(sys.executable).with_name("pythonw.exe")
+    chat = subprocess.Popen([program, __file__, "ventana"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         click()
-        env = os.environ | {"SOUND_APP": Path(sys.executable).name}
+        env = os.environ | {"SOUND_APP": program.name}
         command = ["cargo", "test", "--locked", "-p", "capture-windows", "--", "--ignored", "--nocapture"]
         return subprocess.run(command, env=env).returncode
     finally:

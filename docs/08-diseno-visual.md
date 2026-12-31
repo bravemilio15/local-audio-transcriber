@@ -116,7 +116,7 @@ Cada aviso dice qué pasó y qué hacer. No interrumpen: salen arriba del texto 
 |---|---|---|
 | Micrófono desconectado | Aviso | Sigue con el de la PC; Cambiar |
 | Windows bloquea el micrófono | Error | Abrir ajustes |
-| No se oye nada hace un minuto | Aviso | Revisar el volumen de la app |
+| No se oye nada (10 segundos al empezar, un minuto después) | Aviso | Revisar el volumen de la app |
 | Eco | Aviso | Usar audífonos |
 | Poco espacio en el disco | Aviso | Horas que alcanzan; Liberar |
 | Poca memoria de GPU | Aviso | Cambia al modo ligero |

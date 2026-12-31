@@ -230,15 +230,24 @@ impl SourceCatalog for WindowsCatalog {
 #[derive(Default)]
 struct Watch {
     closed: bool,
-    /// Proceso de la app que más suena ahora, y si depende del principal.
-    loud: Option<(u32, bool)>,
+    /// Proceso de la app por el que sale el sonido.
+    voice: Option<Voice>,
+    /// Desde cuándo suena, si suena ahora.
     since: Option<Instant>,
+}
+
+#[derive(Clone, Copy)]
+struct Voice {
+    pid: u32,
+    /// Al capturar el proceso principal también se oye este.
+    covered: bool,
+    level: f32,
 }
 
 /// Escucha una app, aunque el sonido salga de otro proceso suyo.
 ///
-/// Windows entrega silencio, sin ningún error, si el proceso elegido no es el que suena. Por
-/// eso se compara lo que llega con el medidor de volumen: si la app suena y no llega nada, se
+/// Windows entrega silencio, sin ningún error, si el proceso elegido no es el que suena. Pasa
+/// con los trozos de Edge: capturar la app que los contiene no los incluye. Por eso se compara lo que llega con el medidor de volumen: si la app suena y no llega nada, se
 /// pasa al proceso que de verdad está sonando.
 struct AppSource {
     main: u32,
@@ -259,13 +268,21 @@ fn listen(pid: u32) -> Result<Stream> {
 }
 
 /// Proceso de la app que más suena, o el que tiene la salida abierta aunque calle.
-fn loudest(system: &System, name: &str, main: u32) -> Option<(u32, bool, f32)> {
+fn voice(system: &System, name: &str, main: u32) -> Option<Voice> {
     levels()
         .ok()?
         .into_iter()
         .filter(|(pid, _)| root(system, Pid::from_u32(*pid)).is_some_and(|r| r.1 == name))
-        .max_by(|a, b| a.1.total_cmp(&b.1))
-        .map(|(pid, level)| (pid, descends(system, Pid::from_u32(pid), Pid::from_u32(main)), level))
+        .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
+        .map(|(pid, level)| {
+            let id = Pid::from_u32(pid);
+            let inside_webview = pid != main && name_of(system, id).is_some_and(|n| n.eq_ignore_ascii_case(WEBVIEW));
+            Voice {
+                pid,
+                covered: !inside_webview && descends(system, id, Pid::from_u32(main)),
+                level,
+            }
+        })
 }
 
 impl AppSource {
@@ -274,8 +291,8 @@ impl AppSource {
         refresh(&mut system);
         let main = app.id;
         // Si ya se sabe que el sonido no depende del principal, se va directo a su origen.
-        let target = match loudest(&system, &app.process, main) {
-            Some((pid, false, _)) => pid,
+        let target = match voice(&system, &app.process, main) {
+            Some(Voice { pid, covered: false, .. }) => pid,
             _ => main,
         };
         let stream = listen(target)?;
@@ -289,17 +306,18 @@ impl AppSource {
                     refreshed = Instant::now();
                 }
                 let closed = system.process(Pid::from_u32(main)).is_none();
-                let loud = loudest(&system, &name, main).filter(|l| l.2 > AUDIBLE).map(|l| (l.0, l.1));
+                let now = voice(&system, &name, main);
                 let mut w = shared.lock().unwrap();
                 w.closed = closed;
-                if let Some(loud) = loud {
-                    if w.loud.map(|l| l.0) != Some(loud.0) || w.since.is_none() {
-                        w.since = Some(Instant::now());
+                match now {
+                    Some(v) if v.level > AUDIBLE => {
+                        if w.since.is_none() || w.voice.is_none_or(|old| old.pid != v.pid) {
+                            w.since = Some(Instant::now());
+                        }
                     }
-                    w.loud = Some(loud);
-                } else {
-                    w.since = None;
+                    _ => w.since = None,
                 }
+                w.voice = now;
                 drop(w);
                 std::thread::sleep(Duration::from_millis(150));
             }
@@ -318,21 +336,24 @@ impl AppSource {
 
     /// Cambia de proceso si la app suena y aquí no llega nada.
     fn follow(&mut self) {
-        let (loud, since) = {
+        let (voice, since) = {
             let w = self.watch.lock().unwrap();
-            (w.loud, w.since)
+            (w.voice, w.since)
         };
-        let (Some((pid, covered)), Some(since)) = (loud, since) else {
+        let Some(Voice { pid, covered, .. }) = voice else {
             return;
         };
-        let missed = since.elapsed().min(self.heard.elapsed());
-        // Si no depende del principal, no hay duda: no hace falta esperar tanto.
-        let patience = if !covered && self.target != pid { DEAF / 4 } else { DEAF };
-        if missed < patience || self.switched.elapsed() < patience * 2 {
-            return;
+        // La app acaba de abrir su salida de sonido en otro proceso: se cambia antes de que suene.
+        let early = !covered && self.target == self.main && self.switched.elapsed() > DEAF / 4;
+        if !early {
+            let Some(since) = since else { return };
+            let deaf = since.elapsed().min(self.heard.elapsed()).min(self.switched.elapsed());
+            if deaf < DEAF {
+                return;
+            }
         }
         self.switched = Instant::now();
-        let next = if self.target == pid { self.main } else { pid };
+        let next = if self.target == pid && covered { self.main } else { pid };
         if next != self.target
             && let Ok(stream) = listen(next)
         {
@@ -575,7 +596,9 @@ mod tests {
         println!("principal: 440 Hz {:.3}, 1000 Hz {:.3}", tone(&direct, 440.0), tone(&direct, 1000.0));
 
         // Se empieza en silencio, como quien elige WhatsApp y después reproduce el audio.
-        while !collect(&mut listen(app.id).unwrap(), 1).iter().all(|v| v.abs() < 0.0005) {}
+        while voice(&system, &app.process, app.id).unwrap().level > AUDIBLE {
+            std::thread::sleep(Duration::from_millis(50));
+        }
         let mut source = catalog.open_app(&app).unwrap();
         let pcm = collect(source.as_mut(), 12);
         let (wanted, other) = (tone(&pcm, 440.0), tone(&pcm, 1000.0));

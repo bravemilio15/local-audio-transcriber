@@ -15,4 +15,4 @@ xvfb-run dbus-run-session -- bash -c 'echo -n x | gnome-keyring-daemon --unlock 
 
 En Windows, [`installed.py`](installed.py) hace un recorrido parecido con la app ya instalada y el modelo ligero real. Lo ejecuta el flujo del instalador.
 
-Ninguna de las dos cubre la captura de audio de otra app.
+La captura la prueba [`sound.py`](sound.py), con una tarjeta de sonido virtual: una ventana que suena desde un trozo de Edge, como WhatsApp, y otro programa sonando a la vez.
