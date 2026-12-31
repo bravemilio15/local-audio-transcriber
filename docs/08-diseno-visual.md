@@ -45,14 +45,56 @@ Se respetan la escala de Windows (125 %, 150 %) y el tamaño de letra elegido.
 - Al borrar una transcripción se puede deshacer; "Borrar todo" pide confirmación.
 - Cada error dice qué pasó y qué hacer.
 
+## Ícono
+
+Página con voz: un documento con ondas de sonido. Archivos maestros: [`icono.svg`](diseno/icono.svg) y [`icono-16.svg`](diseno/icono-16.svg), una versión simplificada para 16 a 24 px.
+
+## Animación
+
+Una sola pieza animada: una esfera fluida que reacciona al volumen real. Movimiento suave, sin rebote. El resto son transiciones de 0,2 a 0,4 s.
+
+## Estados
+
+| Estado | Color | Símbolo | Esfera |
+|---|---|---|---|
+| Lista | Azul | Ondas | Muy lenta |
+| Cargando el modelo | Azul | Ondas | Se llena según el avance |
+| Escuchando | Azul | Ondas | Sigue el volumen |
+| Sin sonido | Gris | Ondas | Casi quieta |
+| En pausa | Gris | Pausa | Quieta |
+| Procesando | Azul | Ondas | Rápida |
+| Guardado | Verde | Visto | Se aquieta |
+| Aviso | Ámbar | ! | Lenta |
+| Error | Rojo | ✕ | Casi quieta |
+
+| Color | Claro | Oscuro | Contraste mínimo |
+|---|---|---|---|
+| Verde | `#3B6B4B` | `#9AC7A6` | 5,6:1 |
+| Ámbar | `#7D5716` | `#E2BC78` | 5,8:1 |
+| Rojo | `#9C3B34` | `#EDA299` | 6,1:1 |
+
+El color nunca va solo: siempre lo acompañan un símbolo y un texto. Los campos con error muestran el mensaje debajo.
+
+## Formatos
+
+| Uso | Formato |
+|---|---|
+| Íconos dentro de la app | SVG en el código |
+| App y bandeja en Windows | ICO con 16, 24, 32, 48, 64 y 256 px |
+| Extensión de Chrome | PNG de 16, 32, 48 y 128 px; Chrome no admite SVG ni WebP aquí |
+| Esfera | Canvas 2D, dibujada en vivo |
+| Fotos o capturas, si las hay | WebP |
+
+Reglas de la esfera: 30 cuadros por segundo como máximo, sin dibujar con la ventana cerrada u oculta, y quieta si Windows tiene las animaciones desactivadas. Falta medir su uso de GPU con el modelo cargado.
+
 ## Pendiente
 
-- Ícono.
-- Animaciones.
 - Pantallas rehechas en claro, oscuro y ventana pequeña.
 
 ## Fuentes
 
+- [Tauri: íconos](https://v2.tauri.app/develop/icons/)
+- [Chrome: íconos de extensiones](https://developer.chrome.com/docs/extensions/reference/manifest/icons)
 - [Apple: Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode)
 - [Microsoft: tamaños de pantalla y puntos de corte](https://learn.microsoft.com/en-us/windows/apps/design/layout/screen-sizes-and-breakpoints-for-responsive-design)
 - [Nielsen Norman Group: modo oscuro y modo claro](https://www.nngroup.com/articles/dark-mode/)
