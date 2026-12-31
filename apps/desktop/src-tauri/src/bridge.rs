@@ -68,7 +68,7 @@ fn serve(app: &AppHandle, stream: Stream) {
                         main: Box::new(TabSource(rx)),
                         mic: None,
                         title,
-                        source: "Pestaña".into(),
+                        source: "la pestaña".into(),
                     },
                 ) {
                     Ok(()) => {

@@ -77,7 +77,7 @@
   function begin() {
     asking = false;
     if (chosen === 'tab') app.go('tab');
-    else if (chosen === 'mic') void app.begin(api.startMicrophone, { title: 'Micrófono', source: 'Micrófono', mic: false, live: true, paused: false, muted: false, session: null });
+    else if (chosen === 'mic') void app.begin(api.startMicrophone, { title: 'Conversación', source: 'el micrófono', mic: false, live: true, paused: false, muted: false, session: null });
     else if (selected) void app.beginApp(selected);
   }
   async function accept() {
