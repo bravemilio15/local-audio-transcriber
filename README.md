@@ -7,6 +7,7 @@ Pasa a texto lo que suena en tu PC, en español y sin subir nada a internet.
 - Lee notas de voz de WhatsApp, audios y videos de hasta varias horas, uno o varios seguidos.
 - Separa hasta ocho personas, incluye tu micrófono aparte y marca música y otros sonidos.
 - Guarda el historial cifrado, con búsqueda, correcciones y exportación a TXT y SRT.
+- Vuelve a escuchar desde cualquier palabra, y ve el video si vino de uno.
 
 Estado: primera versión, en pruebas. Funciona en Windows 11; Linux está pendiente.
 
@@ -20,9 +21,9 @@ Va mejor con una tarjeta gráfica de 6 GB o más. Sin ella usa un modelo más li
 
 ## La bolita
 
-Queda sobre las demás ventanas para grabar sin abrir la app: un clic, eliges qué escuchar y **Grabar**. Late con el sonido mientras graba; otro clic pausa o termina.
+Queda sobre las demás ventanas para grabar sin abrir la app: un clic, eliges qué escuchar y **Grabar**. Sus ondas siguen la voz mientras graba; otro clic pausa o termina. Viene apagada: la app la sugiere al terminar la primera transcripción.
 
-Arrástrala a donde quieras: se pega a los lados y ahí se esconde a medias. También puedes soltarle un audio. En **Ajustes** se elige si se ve siempre, solo al grabar o nunca, y si sale al compartir pantalla. No se ve sobre juegos en pantalla completa exclusiva.
+Arrástrala a donde quieras o suéltale un audio. Si la lanzas contra un lado de la pantalla, se queda pegada y se aclara; un clic o un jalón la despegan. Con el **clic derecho** se minimiza, se oculta o se apaga. En **Ajustes** se elige si se ve siempre, solo al grabar o nunca, y si sale al compartir pantalla. No se ve sobre juegos en pantalla completa exclusiva.
 
 ## Enviarle un audio
 

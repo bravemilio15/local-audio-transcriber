@@ -33,11 +33,11 @@ El texto y el audio se descifran en memoria mientras se usan. Nunca se escriben 
 
 ## Guardar el audio
 
-- Es opcional y viene desactivado.
+- Viene activado, siempre cifrado; se puede desactivar.
 - Formato: Opus mono a unos 24 kbps, cerca de 11 MB por hora. Sin comprimir serían unos 115 MB.
 - Se borra solo a los 30 días; se puede elegir 7, 30, 90 o nunca.
 - El texto se conserva hasta que el usuario lo borre.
-- En archivos importados se guarda el texto; el archivo original no se copia ni se modifica.
+- El archivo original no se copia ni se modifica. Se recuerda su ruta, dentro del historial cifrado, para volver a abrirlo.
 
 ## Sesiones de horas
 

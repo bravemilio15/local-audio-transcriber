@@ -101,13 +101,19 @@ Los audios que llegan de fuera (Abrir con, clic derecho, soltar, pegar) entran e
 2. El audio capturado queda en espera si el modelo aún no está listo.
 3. Cada bloque de audio se escribe cifrado, se transcribe y se guarda su texto.
 4. Al detener, se procesa lo pendiente y se ejecutan personas y sonidos sobre el audio guardado.
-5. Al terminar, el audio se borra, salvo que el usuario haya elegido conservarlo.
+5. Al terminar, el audio se conserva cifrado 30 días, o lo que elija el usuario.
 
 WhatsApp y otras apps suenan desde un proceso de Edge (WebView2) que Windows no incluye al capturar la app: entrega silencio, sin error. Por eso se compara lo capturado con el medidor de volumen de la app y, si hace falta, se pasa al proceso que suena.
 
+## Volver a escuchar
+
+La ventana pide el audio y el video por partes, con el esquema propio `sonido:` ([`listen.rs`](../apps/desktop/src-tauri/src/listen.rs)). Solo nombra la transcripción; la ruta del archivo sale del historial cifrado, así que desde la página no se puede leer otro archivo. El audio guardado se descifra al pedirlo y se entrega como un WAV, sin escribirlo en disco. El video se reproduce desde el original.
+
+En Linux la ventana no reproduce desde un esquema propio: allí el audio llega por tramos de 20 segundos y no hay video.
+
 ## Bolita flotante
 
-Son dos ventanas de la misma app: la bolita, que nunca toma el teclado, y el panel, que se crea al acercar el cursor y se descarta al minuto de cerrarlo. [`ball.rs`](../apps/desktop/src-tauri/src/ball.rs) mueve la bolita, la pega a los lados y deja pasar los clics fuera de su círculo. La página solo dibuja y, en reposo, deja de hacerlo.
+Son dos ventanas de la misma app: la bolita, que nunca toma el teclado, y el panel, que se crea al acercar el cursor y se descarta al minuto de cerrarlo. [`ball.rs`](../apps/desktop/src-tauri/src/ball.rs) mueve la bolita, decide cuándo se pega a la pared o se desprende, y deja pasar los clics fuera de su círculo. La página ([`Drop.svelte`](../apps/desktop/src/floating/Drop.svelte)) solo dibuja: en reposo, unas once veces por segundo; pegada a la pared, nada.
 
 Los logos se piden a Windows por programa ([`logo.rs`](../crates/adapters/capture-windows/src/logo.rs)); no se incluye ninguno en el repositorio.
 

@@ -47,7 +47,7 @@ Se respetan la escala de Windows (125 %, 150 %) y el tamaño de letra elegido.
 
 ## Ícono
 
-Página con voz: un documento con ondas de sonido. Archivos maestros: [`icono.svg`](diseno/icono.svg) y [`icono-16.svg`](diseno/icono-16.svg), una versión simplificada para 16 a 24 px.
+La bolita con sus ondas, sin borde. [`iconos.py`](diseno/iconos.py) dibuja todos los tamaños; hasta 32 px usa una versión simplificada. Junto al reloj cambia según lo que pasa: azul lista, con punto rojo grabando, naranja sin sonido y gris en pausa.
 
 ## Animación
 
@@ -88,20 +88,23 @@ Trazo redondeado, en SVG. **Nunca se usan emojis ni símbolos de texto.** Cada m
 
 ## Bolita flotante
 
-Mide 56 px, y 50 en reposo. Usa la misma esfera, con un símbolo o una marca por estado.
+Mide 56 px, y 50 en reposo. No tiene borde: solo líquido y sombra. Quieta muestra las ondas del icono, vivas; al moverla queda sola. Las ondas brotan de una burbuja que sube, crecen hasta ser barras y, al irse, se deshacen. En reposo lo hacen cada 18 segundos.
+
+Los colores de estado suben desde abajo como un líquido.
 
 | Estado | Color | Marca | Movimiento |
 |---|---|---|---|
-| Reposo | Azul, algo transparente | | Quieta |
-| Cursor encima | Azul | | Crece y se mueve |
+| Reposo | Azul, algo transparente | Ondas | Laten despacio |
+| Cursor encima | Azul | Ondas | Crece y se mueve |
 | Agarrada | Azul | | Se estira como una gota |
 | Escondida | Azul, más transparente | | Asoma la mitad |
-| Preparando | Azul | | Se llena |
-| Escuchando | Azul | Punto rojo y hora | Sigue el volumen, con ondas |
-| Sin sonido | Gris | Altavoz tachado | Casi quieta |
+| Pegada a la pared | Azul, a media transparencia | Ondas | Aplastada y quieta. Sale y brilla cuando el cursor se acerca; con un clic o un jalón se estira y se desprende |
+| Preparando | De gris a azul | | Se llena |
+| Escuchando | Azul | Ondas, punto rojo y hora | Las ondas siguen la voz |
+| Sin sonido | Naranja | Altavoz tachado | Lenta |
 | En pausa | Gris | Dos barras y hora | Quieta |
 | Soltar un audio | Azul | Flecha y borde a trazos | Se abre |
-| Procesando | Azul | Arco | Rápida |
+| Procesando | Azul | Ondas y arco | Las ondas corren |
 | Guardado | Verde | Visto | Doce segundos y vuelve a reposo |
 | Error | Rojo | Equis | Quieta |
 
@@ -156,7 +159,7 @@ La única ventana que detiene es la que pide avisar a otras personas antes de gr
 | Soltar un archivo | La zona crece y la página flota | 0,4 s |
 | Procesar | Cada paso termina con un visto que se dibuja | 0,4 s |
 | Guardar | Aparece la página y se dibuja el visto | 0,5 s |
-| Reproducir | El resaltado pasa de una frase a otra | 0,25 s |
+| Reproducir | El resaltado sigue cada palabra | Real |
 | Abrir una duda | La explicación se despliega debajo | 0,25 s |
 | Borrar | La fila se cierra y aparece "Deshacer" | 0,25 s |
 | Confirmación | La ventana crece y el fondo se oscurece | 0,4 s |

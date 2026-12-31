@@ -69,7 +69,7 @@ En las máquinas Windows de GitHub, que no tienen GPU ni sonido, el 31 de diciem
 | Modelos de voz | Cohere Transcribe 2 Q8 como principal y Nano Q8 como ligero |
 | Plataforma inicial | Windows 11; Linux después |
 | Cifrado del historial | Sí, texto y audio |
-| Conservar el audio | Opcional, 30 días por defecto |
+| Conservar el audio | Sí, cifrado, 30 días por defecto |
 | Colores y tema | Hueso y carbón, acento azul; sigue a Windows |
 | Micrófono | Opcional, apagado al inicio, con silenciar y elección de dispositivo |
 | Equipos sin NVIDIA | Compatibles, con el modelo ligero y un aviso |
