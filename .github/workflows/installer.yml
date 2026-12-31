@@ -78,7 +78,7 @@ jobs:
       - name: Usar la app instalada
         shell: bash
         run: |
-          [ -x "$HOME/.cargo/bin/tauri-driver.exe" ] || (unset CARGO_TARGET_DIR; cargo install tauri-driver --locked)
+          pip install --quiet playwright==1.55.0
           PYTHONUTF8=1 python tests/e2e/installed.py modelos es.wav ventana.png
       - uses: actions/upload-artifact@v4
         if: always()
