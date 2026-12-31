@@ -5,11 +5,14 @@
   import Icon from '../parts/Icon.svelte';
 
   let search = $state('');
+  let logos = $state<Record<string, string>>({});
   let items = $state<SessionInfo[] | null>(null);
   let leaving = $state<number | null>(null);
   let undo = $state<number | null>(null);
   let timer = 0;
   let turn = 0;
+
+  void api.logos().then((l) => (logos = l)).catch(() => {});
 
   async function load() {
     const mine = ++turn;
@@ -59,7 +62,10 @@
     <div class="search e d1"><Icon name="search" size={20} /><input type="search" aria-label="Buscar en todo lo transcrito" placeholder="Buscar en todo lo transcrito" bind:value={search} /></div>
     {#each items as s, i (s.id)}
       <div class={[`item e d${Math.min(5, i + 1)}`, leaving === s.id && 'leaving']}>
-        <button type="button" class="open" onclick={() => app.openDocument(s.id)}><b>{s.title}</b><small>{s.snippet ?? summary(s)}</small></button>
+        <button type="button" class="open" onclick={() => app.openDocument(s.id)}>
+          {#if logos[s.source]}<img src={logos[s.source]} width="26" height="26" alt={s.source} />{/if}
+          <span class="grow"><b>{s.title}</b><small>{s.snippet ?? summary(s)}</small></span>
+        </button>
         {#if s.state === 'failed' && s.has_audio}<button type="button" class="sec" disabled={!!app.active} onclick={() => app.resume(s)}>Continuar</button>{/if}
         <button type="button" class="icon quiet" aria-label="Borrar {s.title}" onclick={() => remove(s.id)}><Icon name="trash" size={21} /></button>
       </div>
@@ -83,7 +89,8 @@
   input { width: 100%; height: 50px; padding: 0 16px 0 46px; border: 1px solid var(--l2); border-radius: 14px; background: var(--c); color: var(--t); }
   .item { display: flex; align-items: center; gap: 4px; min-height: 72px; max-height: 120px; border-bottom: 1px solid var(--l); transition: max-height .26s var(--ease), min-height .26s var(--ease), opacity .14s; }
   .leaving { min-height: 0; max-height: 0; opacity: 0; overflow: hidden; }
-  .open { flex: 1; min-width: 0; min-height: 68px; padding: 8px 12px; text-align: left; }
+  .open { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; min-height: 68px; padding: 8px 12px; text-align: left; }
+  img { flex: none; object-fit: contain; }
   b, small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   b { font-weight: 500; }
   small { font-size: 14px; color: var(--t2); }

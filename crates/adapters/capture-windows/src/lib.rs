@@ -1,5 +1,9 @@
 //! Qué aplicaciones suenan, qué micrófonos hay, y cómo escuchar solo uno de ellos.
 
+#[cfg(any(windows, test))]
+mod image;
+#[cfg(windows)]
+mod logo;
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]

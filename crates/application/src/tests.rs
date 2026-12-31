@@ -90,6 +90,12 @@ impl TranscriptRepository for Repo {
     fn forget_audio(&self, _: i64) -> Result<()> {
         unimplemented!()
     }
+    fn set_logo(&self, _: &str, _: &[u8]) -> Result<()> {
+        unimplemented!()
+    }
+    fn logos(&self) -> Result<Vec<(String, Vec<u8>)>> {
+        unimplemented!()
+    }
     fn setting(&self, _: &str) -> Result<Option<String>> {
         unimplemented!()
     }

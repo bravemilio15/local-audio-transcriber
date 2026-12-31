@@ -26,7 +26,7 @@ fn fail(e: impl std::fmt::Display) -> Error {
     }
 }
 
-fn com() {
+pub(crate) fn com() {
     // Repetirlo en el mismo hilo no hace daño.
     let _ = windows_core::init_mta();
 }
@@ -185,6 +185,11 @@ impl SourceCatalog for WindowsCatalog {
             .collect();
         apps.sort_by_key(|a| (!a.playing, !super::is_chat(&a.process), a.name.to_lowercase()));
         Ok(apps)
+    }
+
+    fn logo(&self, app: &AppInfo) -> Option<Vec<u8>> {
+        com();
+        super::logo::of_process(app.id)
     }
 
     fn microphones(&self) -> Result<Vec<MicInfo>> {

@@ -27,6 +27,7 @@ CREATE INDEX IF NOT EXISTS segments_by_time ON segments(session, start_ms);
 CREATE TABLE IF NOT EXISTS speakers(
   session INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, speaker INTEGER NOT NULL, name TEXT NOT NULL,
   PRIMARY KEY(session, speaker));
+CREATE TABLE IF NOT EXISTS logos(source TEXT PRIMARY KEY, png BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(text, content='segments', content_rowid='id', tokenize='unicode61 remove_diacritics 2');
 CREATE TRIGGER IF NOT EXISTS segments_ai AFTER INSERT ON segments BEGIN
@@ -315,6 +316,7 @@ impl TranscriptRepository for SqliteRepository {
                 db.execute("DELETE FROM segments WHERE session = ?", [id])?;
                 db.execute("DELETE FROM sessions WHERE id = ?", [id])?;
             }
+            db.execute("DELETE FROM logos WHERE source NOT IN (SELECT source FROM sessions)", [])?;
             Ok(ids)
         })
     }
@@ -331,6 +333,24 @@ impl TranscriptRepository for SqliteRepository {
 
     fn forget_audio(&self, session: i64) -> Result<()> {
         self.with(|db| db.execute("UPDATE sessions SET has_audio = 0 WHERE id = ?", [session]).map(|_| ()))
+    }
+
+    fn set_logo(&self, source: &str, png: &[u8]) -> Result<()> {
+        self.with(|db| {
+            db.execute(
+                "INSERT INTO logos(source, png) VALUES(?1, ?2) ON CONFLICT(source) DO UPDATE SET png = ?2",
+                params![source, png],
+            )
+            .map(|_| ())
+        })
+    }
+
+    fn logos(&self) -> Result<Vec<(String, Vec<u8>)>> {
+        self.with(|db| {
+            db.prepare_cached("SELECT source, png FROM logos")?
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect()
+        })
     }
 
     fn setting(&self, key: &str) -> Result<Option<String>> {
@@ -445,6 +465,23 @@ mod tests {
         assert_eq!(r.purge(i64::MAX).unwrap(), [id]);
         r.restore(id).unwrap();
         assert!(r.list("corregido").unwrap().is_empty() && r.segments(id).unwrap().is_empty());
+    }
+
+    #[test]
+    fn olvida_los_logos_de_lo_borrado() {
+        let (_d, r) = repo();
+        let new = |source: &str| NewSession {
+            source: source.into(),
+            ..NewSession::default()
+        };
+        let (a, _) = (r.create(&new("Discord")).unwrap(), r.create(&new("Steam")).unwrap());
+        for source in ["Discord", "Steam", "Discord"] {
+            r.set_logo(source, b"png").unwrap();
+        }
+        assert_eq!(r.logos().unwrap().len(), 2);
+        r.trash(a).unwrap();
+        r.purge(i64::MAX).unwrap();
+        assert_eq!(r.logos().unwrap(), [("Steam".to_string(), b"png".to_vec())]);
     }
 
     #[test]

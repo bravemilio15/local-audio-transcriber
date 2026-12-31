@@ -62,6 +62,10 @@ pub struct MicInfo {
 pub trait SourceCatalog: Send + Sync {
     fn apps(&self) -> Result<Vec<AppInfo>>;
     fn microphones(&self) -> Result<Vec<MicInfo>>;
+    /// Logo del programa, en PNG.
+    fn logo(&self, _app: &AppInfo) -> Option<Vec<u8>> {
+        None
+    }
     fn open_app(&self, app: &AppInfo) -> Result<Box<dyn AudioSource>>;
     /// `None` usa el micrófono predeterminado.
     fn open_microphone(&self, id: Option<&str>) -> Result<Box<dyn AudioSource>>;
@@ -160,6 +164,9 @@ pub trait TranscriptRepository: Send + Sync {
     /// Sesiones que quedaron a medias por un cierre inesperado.
     fn unfinished(&self) -> Result<Vec<SessionInfo>>;
     fn forget_audio(&self, session: i64) -> Result<()>;
+    /// Recuerda el logo de una app mientras haya algo suyo en el historial.
+    fn set_logo(&self, source: &str, png: &[u8]) -> Result<()>;
+    fn logos(&self) -> Result<Vec<(String, Vec<u8>)>>;
     fn setting(&self, key: &str) -> Result<Option<String>>;
     fn set_setting(&self, key: &str, value: &str) -> Result<()>;
 }

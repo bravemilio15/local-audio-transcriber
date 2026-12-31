@@ -7,13 +7,14 @@
   import { open } from '@tauri-apps/plugin-dialog';
   import { api, type AppInfo, type Device, type Mic } from '../lib/api';
   import { app } from '../lib/app.svelte';
+  import { iconOf, isBrowser } from '../lib/sources';
   import Dialog from '../parts/Dialog.svelte';
-  import Icon, { type IconName } from '../parts/Icon.svelte';
+  import Icon from '../parts/Icon.svelte';
+  import Logo from '../parts/Logo.svelte';
   import Message from '../parts/Message.svelte';
   import Orb from '../parts/Orb.svelte';
   import Switch from '../parts/Switch.svelte';
 
-  const BROWSERS = ['msedge.exe', 'chrome.exe', 'brave.exe', 'opera.exe', 'firefox.exe'];
   const windows = app.boot?.platform === 'windows';
 
   let apps = $state<AppInfo[]>([]);
@@ -28,7 +29,7 @@
   // Primero lo que suena; una app elegida no desaparece de la lista aunque calle.
   const shown = $derived(apps.filter((a, i) => i < 6 || a.process === chosen));
   const selected = $derived(apps.find((a) => a.process === chosen));
-  const browser = $derived(apps.find((a) => BROWSERS.includes(a.process.toLowerCase())));
+  const browser = $derived(apps.find(isBrowser));
   const withMic = $derived(!!selected);
 
   $effect(() => {
@@ -63,7 +64,6 @@
     // El modelo empieza a cargarse ya, para que el texto salga antes.
     if (key !== 'tab') void api.prepare().catch(() => {});
   }
-  const icon = (a: AppInfo): IconName => (BROWSERS.includes(a.process.toLowerCase()) ? 'browser' : /discord|teams|zoom|whatsapp/i.test(a.process) ? 'headset' : 'app');
 
   async function chooseFile() {
     const paths = await open({ multiple: true, title: 'Elegir audios o videos', filters: [{ name: 'Audio y video', extensions: ['ogg', 'opus', 'oga', 'mp3', 'm4a', 'aac', 'wav', 'flac', 'mp4', 'mov', 'mkv', 'webm'] }] });
@@ -106,8 +106,8 @@
   <div class="list" role="radiogroup" aria-label="Fuente">
     {#each shown as a (a.process)}
       <button type="button" role="radio" class={['e d2 source', chosen === a.process && 'on']} aria-checked={chosen === a.process} onclick={() => pick(a.process)}>
-        <Icon name={icon(a)} size={24} />
-        <span class="grow"><b>{a.name}</b><small>{icon(a) === 'browser' ? 'Todo lo que suena en el navegador' : icon(a) === 'headset' && !a.playing ? 'Abierta, sin sonido por ahora' : 'Aplicación'}</small></span>
+        <Logo source={a} icon={iconOf(a)} />
+        <span class="grow"><b>{a.name}</b><small>{isBrowser(a) ? 'Todo lo que suena en el navegador' : iconOf(a) === 'headset' && !a.playing ? 'Abierta, sin sonido por ahora' : 'Aplicación'}</small></span>
         {#if a.playing}<small>Suena ahora</small>{/if}
       </button>
     {/each}
