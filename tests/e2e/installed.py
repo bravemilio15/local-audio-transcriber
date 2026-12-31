@@ -93,10 +93,10 @@ def click(text, kinds=("Button", "RadioButton"), title=TITLE):
 
 
 def ball():
-    """Centro de la bolita, que en su ventana está en (66, 62)."""
+    """Centro de la bolita, que en su ventana está en (82, 62)."""
     r = window(BALL).wait("exists", 20).rectangle()
-    scale = (r.right - r.left) / 132
-    return int(r.left + 66 * scale), int(r.top + 62 * scale)
+    scale = (r.right - r.left) / 164
+    return int(r.left + 82 * scale), int(r.top + 62 * scale)
 
 
 def press_ball():
@@ -105,7 +105,109 @@ def press_ball():
     mouse.click(coords=ball())
 
 
-def floating(shots, sound):
+def drag(start, end, steps=30, pause=0.01):
+    mouse.press(coords=start)
+    for i in range(1, steps + 1):
+        mouse.move(tuple(round(a + (b - a) * i / steps) for a, b in zip(start, end)))
+        time.sleep(pause)
+
+
+def exists(title):
+    return Desktop(backend="uia").window(title=title).exists()
+
+
+def wall(shots, log):
+    """La pared: se pega al lanzarla, sale hacia el cursor, y un clic la despega."""
+    print("La pared y el clic derecho")
+    width = ctypes.windll.user32.GetSystemMetrics(0)
+    apart = lambda: width - ball()[0]
+    mouse.move(ball())
+    time.sleep(1)
+    start = ball()
+    drag(start, (width - 60, start[1]), 8)
+    mouse.release(coords=(width - 60, start[1]))
+    mouse.move((width // 2, 200))
+    time.sleep(2)
+    stuck = apart()
+    shot(shots, "pared")
+    y = ball()[1]
+    mouse.move((width - 62, y))
+    time.sleep(1.2)
+    near = apart()
+    shot(shots, "pared-cerca")
+    mouse.move((width // 2, 200))
+    time.sleep(1.5)
+    print(f"  pegada a {stuck}, con el cursor cerca a {near}, al irse a {apart()}")
+    assert stuck < 20 < near + 1 and near > stuck + 3 and abs(apart() - stuck) < 3
+    mouse.click(coords=(width - 8, y))
+    time.sleep(0.18)
+    shot(shots, "despega")
+    time.sleep(1.5)
+    print("  tras el clic, a", apart())
+    assert 55 < apart() < 75 and not exists(PANEL)
+
+    mouse.move(ball())
+    time.sleep(0.8)
+    mouse.right_click(coords=ball())
+    print(" ", wait("Apagar la bolita", 20, PANEL))
+    time.sleep(0.5)
+    shot(shots, "menu")
+    click("Minimizar", title=PANEL)
+    mouse.move((width // 2, 200))
+    time.sleep(2)
+    assert apart() < 20, "minimizada, queda en la pared"
+    mouse.move((width - 8, ball()[1]))
+    time.sleep(1)
+    mouse.right_click(coords=(width - 10, ball()[1]))
+    wait("Ocultar por ahora", 20, PANEL)
+    time.sleep(0.5)
+    click("Ocultar por ahora", title=PANEL)
+    time.sleep(2)
+    assert not exists(BALL), "se oculta"
+    launch(log).wait(30)
+    time.sleep(4)
+    assert apart() < 20, "vuelve al abrir la app, donde estaba"
+    window().close()
+
+
+def clock():
+    """Por dónde va el reproductor, en segundos."""
+    for n in names():
+        if " de 0:" in n:
+            minutes, seconds = n.split(" de ")[0].split(":")
+            return int(minutes) * 60 + int(seconds)
+    raise AssertionError(f"no hay reproductor: {names()}")
+
+
+def reader(shots, video):
+    print("Leer y escuchar")
+    click("Reproducir")
+    time.sleep(3)
+    print("  a los 3 s va por", clock())
+    assert 2 <= clock() <= 5
+    click("Pausar")
+    word = next(e for e in elements() if e.element_info.name.strip() == "Pedro")
+    word.click_input()
+    time.sleep(1)
+    at = clock()
+    shot(shots, "lector")
+    print("  «Pedro» suena en", at)
+    assert at > 3
+    click("Velocidad")
+    wait("Velocidad 1.5", 5)
+    click("Pausar")
+
+    launch(subprocess.DEVNULL, video.resolve()).wait(30)
+    wait("Guardado", 90)
+    click("Leer la transcripción")
+    wait("Ocultar video", 20)
+    click("Reproducir")
+    time.sleep(2)
+    shot(shots, "video")
+    assert clock() >= 1
+
+
+def floating(shots, sound, log):
     print("Bolita")
     noise = subprocess.Popen(["powershell", "-NoProfile", "-Command", f"$p = New-Object Media.SoundPlayer '{sound.resolve()}'; $p.PlayLooping(); Start-Sleep 400"])
     try:
@@ -162,7 +264,7 @@ def floating(shots, sound):
             raise AssertionError(f"la bolita no llegó a guardar: {names(PANEL)}")
         shot(shots, "guardado")
         click("Leer", title=PANEL)
-        wait("San Pedro", 30)
+        wait("Pedro", 30)
         time.sleep(1)
         click("Historial")
         time.sleep(1.5)
@@ -174,6 +276,10 @@ def floating(shots, sound):
         print("  Procesos:", processes())
         print(own_use())
         shot(shots, "sola")
+        wall(shots, log)
+        time.sleep(75)
+        print("Pegada a la pared")
+        print(own_use())
     finally:
         noise.kill()
 
@@ -241,12 +347,22 @@ def main():
         send_keys(str(audio.resolve()), with_spaces=True)
         send_keys("{ENTER}")
         wait("Guardado", 120)
+        assert not exists(BALL), "la bolita no aparece sin pedirla"
+        wait("Graba sin abrir la ventana", 10)
+        shot(picture.parent, "sugerencia")
+        click("Probar la bolita")
+        time.sleep(3)
+        assert exists(BALL)
         click("Leer la transcripción")
-        print(wait("Plaza de San Pedro", 20))
+        print(wait("San", 20))
         ImageGrab.grab().save(picture)
+        reader(picture.parent, Path(__file__).parents[1] / "fixtures/public/video.mp4")
 
         click("Ajustes")
         wait("Código de recuperación")
+        click("Licencias")
+        wait("Nemotron 3 Diarization")
+        shot(picture.parent, "licencias")
         click("Historial")
         wait("Hoy, ")
         print("Procesos:", processes())
@@ -280,7 +396,7 @@ def main():
         wait("Guardado", 120)
         ImageGrab.grab().save(picture)
 
-        floating(picture.parent, audio)
+        floating(picture.parent, audio, log)
         print("Todo bien")
     except BaseException:
         ImageGrab.grab().save(picture)
