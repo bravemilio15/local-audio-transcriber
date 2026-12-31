@@ -62,20 +62,33 @@ impl DiskModelStore {
     }
 
     /// Copia modelos ya descargados desde otra carpeta, si están completos y son los correctos.
-    pub fn import(&self, from: &std::path::Path) -> Result<usize> {
+    pub fn import(&self, from: &std::path::Path, progress: &mut dyn FnMut(u64, u64)) -> Result<usize> {
         fs::create_dir_all(&self.dir).map_err(disk)?;
-        let mut found = 0;
-        for id in [ModelId::Large, ModelId::Light, ModelId::Speakers, ModelId::Sounds, ModelId::SoundLabels] {
-            let (m, source) = (model(id), from.join(model(id).file));
-            if self.ready(id) || fs::metadata(&source).map(|f| f.len()).ok() != Some(m.size) {
-                continue;
+        let found: Vec<Model> = [ModelId::Large, ModelId::Light, ModelId::Speakers, ModelId::Sounds, ModelId::SoundLabels]
+            .into_iter()
+            .filter(|id| !self.ready(*id))
+            .map(model)
+            .filter(|m| fs::metadata(from.join(m.file)).is_ok_and(|f| f.len() == m.size))
+            .collect();
+        let total = found.iter().map(|m| m.size).sum();
+        let (mut done, mut buffer) = (0, vec![0; 4 << 20]);
+        for m in &found {
+            let part = self.part(m);
+            let (mut source, mut copy) = (File::open(from.join(m.file)).map_err(disk)?, File::create(&part).map_err(disk)?);
+            loop {
+                let n = source.read(&mut buffer).map_err(disk)?;
+                if n == 0 {
+                    break;
+                }
+                copy.write_all(&buffer[..n]).map_err(disk)?;
+                done += n as u64;
+                progress(done, total);
             }
-            let part = self.part(&m);
-            fs::copy(&source, &part).map_err(disk)?;
-            self.accept(&m, &part)?;
-            found += 1;
+            copy.sync_all().map_err(disk)?;
+            drop(copy);
+            self.accept(m, &part)?;
         }
-        Ok(found)
+        Ok(found.len())
     }
 
     fn part(&self, m: &Model) -> PathBuf {
@@ -184,7 +197,7 @@ mod tests {
         let m = model(ModelId::SoundLabels);
         fs::write(b.path().join(m.file), vec![b'x'; m.size as usize]).unwrap();
         let store = DiskModelStore::new(a.path().into());
-        assert!(store.import(b.path()).is_err());
+        assert!(store.import(b.path(), &mut |_, _| {}).is_err());
         assert!(!store.ready(ModelId::SoundLabels));
         assert_eq!(fs::read_dir(a.path()).unwrap().count(), 0, "no deja restos");
     }

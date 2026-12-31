@@ -6,6 +6,7 @@
   import Orb from '../parts/Orb.svelte';
 
   let device = $state<Device | null>(null);
+  let copying = $state(false);
   let running = $state(app.boot?.models.downloading ?? false);
   const d = $derived(app.download);
   // El modelo grande solo se ofrece si la tarjeta puede con él.
@@ -29,7 +30,8 @@
   async function fromFolder() {
     const folder = await open({ directory: true, title: 'Carpeta con los modelos' });
     if (!folder) return;
-    running = true;
+    running = copying = true;
+    app.download = null;
     try {
       const found = await api.importModels(folder);
       if (!found) app.error = { code: 'other', message: 'En esa carpeta no hay modelos que la app reconozca.' };
@@ -37,7 +39,8 @@
     } catch (e) {
       app.error = failure(e);
     }
-    running = false;
+    app.download = null;
+    running = copying = false;
   }
   async function refresh() {
     app.boot = await api.boot();
@@ -55,7 +58,9 @@
   {/if}
   {#if d?.error}<p class="error small" role="alert">{d.error}</p>{/if}
   <div class="row wrap actions e d4">
-    {#if running}
+    {#if copying}
+      <p class="small soft">Copiando y comprobando los modelos. No cierres la app.</p>
+    {:else if running}
       <button type="button" class="sec" onclick={() => { running = false; void api.cancelDownload(); }}>Pausar</button>
     {:else}
       <button type="button" class="pri" disabled={!device} onclick={begin}>{done ? 'Continuar' : `Descargar ${gigabytes(total)}`}</button>

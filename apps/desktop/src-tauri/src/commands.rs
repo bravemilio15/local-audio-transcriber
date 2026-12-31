@@ -494,8 +494,22 @@ fn cancel_download(state: State<AppState>) {
 
 /// Usa modelos que ya están en el disco en lugar de descargarlos otra vez.
 #[tauri::command(async)]
-fn import_models(state: State<AppState>, folder: PathBuf) -> Answer<usize> {
-    Ok(state.models.import(&folder)?)
+fn import_models(app: AppHandle, state: State<AppState>, folder: PathBuf) -> Answer<usize> {
+    let mut last = std::time::Instant::now();
+    Ok(state.models.import(&folder, &mut |done, total| {
+        if last.elapsed() > Duration::from_millis(150) {
+            last = std::time::Instant::now();
+            let _ = app.emit(
+                "download",
+                Download {
+                    done,
+                    total,
+                    finished: false,
+                    error: None,
+                },
+            );
+        }
+    })?)
 }
 
 /// Conecta la extensión con la app y abre su carpeta para instalarla.
