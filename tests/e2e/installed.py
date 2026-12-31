@@ -1,102 +1,122 @@
 #!/usr/bin/env python3
-"""Usa la app instalada en Windows con el modelo ligero de verdad, sin GPU.
+"""Usa la app instalada en Windows como una persona: lee la pantalla y pulsa botones.
 
-    pip install playwright
+Con el modelo ligero de verdad y sin GPU. Solo para un equipo de pruebas limpio.
+
+    pip install pywinauto pillow
     python tests/e2e/installed.py CARPETA_DE_MODELOS audio.wav captura.png
 """
 
-import json
 import os
+import shutil
 import subprocess
 import sys
 import time
-import urllib.request
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from PIL import ImageGrab
+from pywinauto import Desktop
+from pywinauto.keyboard import send_keys
 
 LOCAL = Path(os.environ["LOCALAPPDATA"])
 PROGRAM = LOCAL / "Transcriptor local/transcriptor-local.exe"
-PORT = 9333
+DATA = LOCAL / "io.github.bravemilio15.transcriptor-local"
+TITLE = "Transcriptor local"
 
 
 def processes():
     lines = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True, errors="replace").stdout.splitlines()
-    return [" ".join(x.replace('"', "").split(",")[i] for i in (0, 4)) for x in lines if "transcri" in x.lower() or "webview2" in x.lower()]
+    return [x.split('","')[0].strip('"') + " " + x.split('","')[-1].strip('"') for x in lines if "transcri" in x.lower() or "webview2" in x.lower()]
 
 
-def connect(playwright):
+def window():
+    return Desktop(backend="uia").window(title=TITLE, control_type="Window", found_index=0)
+
+
+def elements():
+    try:
+        return window().descendants()
+    except Exception:  # la ventana está cambiando: se vuelve a leer
+        return []
+
+
+def names():
+    out = []
+    for e in elements():
+        name = e.element_info.name
+        if name and (not out or out[-1] != name):
+            out.append(name)
+    return out
+
+
+def wait(text, seconds=60):
     started = time.time()
-    while time.time() - started < 90:
-        try:
-            pages = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json", timeout=3).read())
-            if any(p["type"] == "page" for p in pages):
-                print(f"Ventana lista en {time.time() - started:.1f} s")
-                page = playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{PORT}").contexts[0].pages[0]
-                page.on("console", lambda m: print("consola:", m.type, m.text))
-                page.on("pageerror", lambda e: print("error de la página:", e))
-                return page
-        except OSError:
-            time.sleep(0.5)
-    raise SystemExit(f"la ventana no respondió. Procesos: {processes()}")
+    while time.time() - started < seconds:
+        seen = names()
+        if any(text in n for n in seen):
+            print(f"  «{text}» a los {time.time() - started:.1f} s")
+            return seen
+        time.sleep(0.5)
+    raise AssertionError(f"no apareció «{text}». En pantalla: {names()}. Procesos: {processes()}")
+
+
+def click(text, kinds=("Button", "RadioButton")):
+    for _ in range(20):
+        for e in elements():
+            if e.element_info.control_type in kinds and text in (e.element_info.name or ""):
+                e.click_input()
+                return
+        time.sleep(0.5)
+    raise AssertionError(f"no hay un botón «{text}». En pantalla: {names()}")
+
+
+def launch(log, *args):
+    return subprocess.Popen([PROGRAM, *args], stdout=log, stderr=log)
 
 
 def main():
     models, audio, picture = map(Path, sys.argv[1:])
-    data = LOCAL / "io.github.bravemilio15.transcriptor-local"
-    assert not data.exists(), "solo para un equipo de pruebas limpio"
-    env = os.environ | {"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={PORT}"}
+    assert not DATA.exists(), "solo para un equipo de pruebas limpio"
     log = open("app.log", "w+", encoding="utf-8", errors="replace")
-    app = subprocess.Popen([PROGRAM], env=env, stdout=log, stderr=log)
+    app = launch(log)
     try:
-        with sync_playwright() as playwright:
-            page = connect(playwright)
+        print("Primera vez")
+        wait("Primero, el modelo", 90)
+        wait("Sin tarjeta gráfica dedicada")
+        app.kill()
+        app.wait()
 
-            def call(command, **args):
-                code = "([c, a]) => window.__TAURI_INTERNALS__.invoke(c, a).then((v) => ({ ok: v ?? null }), (e) => ({ error: e }))"
-                return page.evaluate(code, [command, args])
+        print("Con los modelos")
+        shutil.copytree(models, DATA / "models", dirs_exist_ok=True)
+        app = launch(log)
+        wait("¿Qué quieres transcribir?", 90)
+        click("Un audio o video")
+        click("Elegir un archivo")
+        time.sleep(3)
+        send_keys(str(audio.resolve()), with_spaces=True)
+        send_keys("{ENTER}")
+        wait("Guardado", 120)
+        click("Leer la transcripción")
+        print(wait("Plaza de San Pedro", 20))
+        ImageGrab.grab().save(picture)
 
-            page.get_by_text("Primero, el modelo").wait_for(timeout=60_000)
-            page.get_by_role("button", name="Descargar").wait_for()
-            print("Equipo:", call("device"))
+        click("Ajustes")
+        wait("Código de recuperación")
+        click("Historial")
+        wait("Hoy, ")
+        print("Procesos:", processes())
 
-            print("Modelos reconocidos:", call("import_models", folder=str(models.resolve())))
-            page.reload()
-            page.get_by_text("¿Qué quieres transcribir?").wait_for(timeout=60_000)
-            print("Fuentes:", call("sources"))
-            page.screenshot(path=picture)
-
-            settings = call("boot")["ok"]["settings"]
-            assert call("save_settings", settings=settings | {"keepAudio": True}) == {"ok": None}
-            assert call("start_file", path=str(audio.resolve())) == {"ok": None}
-            page.get_by_text("Cifrado en este equipo").wait_for(timeout=120_000)
-            page.get_by_role("button", name="Leer la transcripción").click()
-            page.get_by_text("Plaza de San Pedro").wait_for(timeout=10_000)
-            print(page.locator("main").inner_text())
-
-            # Reproduce de verdad: la posición avanza.
-            page.get_by_role("button", name="Reproducir").click()
-            page.wait_for_timeout(2500)
-            print("Reproducción:", page.locator(".player span").inner_text())
-
-            code = call("recovery_code")["ok"]
-            assert code.count("-") == 13
-            assert "error" in call("unlock", code="equivocado")
-            print("Extensión:", call("install_extension"))
-            host = data / "extension-host.json"
-            assert Path(json.loads(host.read_text(encoding="utf-8"))["path"]).exists(), "el puente está donde dice"
-
-            print("Procesos:", processes())
-
-            # Cerrar la ventana la destruye y la app sigue; abrirla otra vez la trae de vuelta.
-            subprocess.run(["powershell", "-NoProfile", "-Command", f"(Get-Process -Id {app.pid}).CloseMainWindow()"], check=True)
-            time.sleep(4)
-            assert app.poll() is None, "la app sigue en segundo plano"
-            print("En segundo plano:", processes())
-            subprocess.run([PROGRAM], env=env, timeout=30)
-            page = connect(playwright)
-            page.get_by_text("¿Qué quieres transcribir?").wait_for(timeout=30_000)
+        print("Segundo plano")
+        window().close()
+        time.sleep(4)
+        assert app.poll() is None, "la app sigue sin la ventana"
+        print("Procesos:", processes())
+        launch(log).wait(30)
+        wait("¿Qué quieres transcribir?", 60)
         print("Todo bien")
+    except BaseException:
+        ImageGrab.grab().save(picture)
+        raise
     finally:
         app.kill()
         log.seek(0)

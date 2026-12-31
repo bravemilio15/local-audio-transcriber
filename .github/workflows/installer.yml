@@ -78,7 +78,7 @@ jobs:
       - name: Usar la app instalada
         shell: bash
         run: |
-          pip install --quiet playwright==1.55.0
+          pip install --quiet pywinauto==0.6.9 pillow
           PYTHONUTF8=1 python tests/e2e/installed.py modelos es.wav ventana.png
       - uses: actions/upload-artifact@v4
         if: always()
