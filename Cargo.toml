@@ -5,7 +5,7 @@ default-members = ["crates/domain", "crates/application", "crates/protocol", "cr
 # La ventana y el motor necesitan librerías del sistema; se compilan aparte con -p.
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/bravemilio15/local-audio-transcriber"

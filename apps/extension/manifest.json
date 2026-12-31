@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Transcriptor local",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pasa a texto el sonido de una sola pestaña, en tu PC y sin internet.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvE9L0C0mIPlz3lp+9vfzFU6nLl0V+rEZF9jif0DfZjiEBHcBlcWCkSHsb7AGn4P1pxsihZkZSUVQO07Wx7H5XcAYD8rbVAsgzZaZr91zhKCk6ChUMVmn5KcDSyQXGFcz8I5t9rAIych9V0iwezqA65TrUx9rGB+1uLgiZmZrjSVA+kslxmJiTvyyjC2u87xyC1o46VGBnuBw6WrEd6WGTmMYQwilnUUhPjz6T1EwWxi7NO9DtuXry/p6X/hQzVX9JJ9yFjJ7tuM2TMWSiRoOiSrg/B+iVDr9HJInE/nDzNeYF0+xmR9PHnk+Diq68bLL3cNnxlIXr3mAKqHw0BNh7QIDAQAB",
   "minimum_chrome_version": "116",

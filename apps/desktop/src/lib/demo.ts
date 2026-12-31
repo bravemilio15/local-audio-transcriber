@@ -33,7 +33,7 @@ const phrases: [number | null, string][] = [
 const segments: Segment[] = phrases.map(([speaker, text], i) => ({ id: i + 1, track: 'main', start_ms: i * 6000, end_ms: i * 6000 + 4500, speaker, sound: speaker ? null : 'Música', text }));
 
 const boot = (): Boot => ({
-  version: '0.1.0', platform: 'windows', locked: view === 'cerrado', settings,
+  version: '0.1.1', platform: 'windows', locked: view === 'cerrado', settings,
   models: { usable: view !== 'bienvenida', large: false, largeMissing: 2_352_361_856, lightMissing: 663_514_405, downloading: false },
   active: null, unfinished: view === 'pendiente' ? [sessions[2]!] : [],
 });
@@ -68,7 +68,9 @@ const answers: Record<string, (a: Record<string, unknown>) => unknown> = {
   }),
   start_app: live,
   start_microphone: live,
-  start_file: live,
+  add_files: () => void setTimeout(live, 50),
+  paste: () => 0,
+  queue_view: () => ({ waiting: view === 'espera' ? ['Nota de voz de WhatsApp', 'Clase de redes, parte 2', 'Entrevista', 'Reunión'] : [], problem: null }),
   control: ({ action }) => {
     if (action === 'stop') finish();
     else if (action === 'cancel') void emit('cancelled');
