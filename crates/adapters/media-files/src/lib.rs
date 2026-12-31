@@ -49,7 +49,7 @@ impl FileSource {
     pub fn open(path: &Path) -> Result<Self> {
         let file = File::open(path).map_err(|e| match e.kind() {
             ErrorKind::NotFound => Error::Audio("el archivo ya no está en esa carpeta".into()),
-            ErrorKind::PermissionDenied => Error::Audio("Windows no permite abrir ese archivo".into()),
+            ErrorKind::PermissionDenied => Error::Audio("el sistema no permite abrir ese archivo".into()),
             _ => audio(e),
         })?;
         Self::read(Box::new(file), path)

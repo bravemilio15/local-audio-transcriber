@@ -1,11 +1,12 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { convertFileSrc } from '@tauri-apps/api/core';
-  import { open, save } from '@tauri-apps/plugin-dialog';
+  import { open } from '@tauri-apps/plugin-dialog';
   import { api, failure, type Document, type Segment } from '../lib/api';
   import { app } from '../lib/app.svelte';
   import { Media, Pieces, type Player } from '../lib/player.svelte';
   import { clock, paragraphs, spoken, summary, type Who } from '../lib/text';
+  import Download from '../parts/Download.svelte';
   import Icon from '../parts/Icon.svelte';
   import Message from '../parts/Message.svelte';
   import Voices from '../parts/Voices.svelte';
@@ -101,11 +102,6 @@
     copied = true;
     setTimeout(() => (copied = false), 1500);
   }
-  async function exportFile() {
-    const clean = (doc?.info.title ?? 'transcripcion').replace(/[\\/:*?"<>|]/g, ' ').trim();
-    const path = await save({ title: 'Exportar sin cifrar', defaultPath: `${clean}.txt`, filters: [{ name: 'Texto', extensions: ['txt'] }, { name: 'Subtítulos', extensions: ['srt'] }] });
-    if (path) await attempt(api.export(id, path));
-  }
   function rename(e: Event) {
     const title = (e.currentTarget as HTMLInputElement).value.trim();
     if (doc && title && title !== doc.info.title) {
@@ -143,7 +139,7 @@
   {#if doc}
     <div class="head e d1">
       <div class="grow name"><input class="title" aria-label="Título" value={doc.info.title} onchange={rename} /><div class="soft small">{summary(doc.info)}</div></div>
-      <div class="row"><button type="button" class="pri copy" onclick={copy}>{copied ? 'Copiado' : 'Copiar texto'}</button><button type="button" class="sec" onclick={exportFile}>Exportar</button><button type="button" class={['sec', editing && 'on']} aria-pressed={editing} onclick={() => (editing = !editing)}>{editing ? 'Listo' : 'Corregir'}</button></div>
+      <div class="row"><button type="button" class="pri copy" onclick={copy}>{copied ? 'Copiado' : 'Copiar texto'}</button><Download {id} title={doc.info.title} /><button type="button" class={['sec', editing && 'on']} aria-pressed={editing} onclick={() => (editing = !editing)}>{editing ? 'Listo' : 'Corregir'}</button></div>
     </div>
     {#if doc.info.state === 'failed'}
       <Message kind="warning" title="Esta transcripción quedó a medias" text={doc.info.has_audio ? 'El audio está a salvo y se puede terminar.' : undefined}>

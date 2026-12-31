@@ -92,7 +92,7 @@
       {/if}
       {#if app.error}
         <div class="column top">
-          <Message kind="error" title={app.error.code === 'micBlocked' ? 'Windows bloquea el micrófono' : app.error.code === 'diskFull' ? 'No queda espacio en el disco' : 'Algo no salió bien'} text={app.error.code === 'micBlocked' ? 'Permite que las aplicaciones de escritorio lo usen.' : app.error.message} close={() => (app.error = null)}>
+          <Message kind="error" title={app.error.code === 'micBlocked' ? 'El sistema bloquea el micrófono' : app.error.code === 'diskFull' ? 'No queda espacio en el disco' : 'Algo no salió bien'} text={app.error.code === 'micBlocked' ? 'Permite que las aplicaciones de escritorio lo usen.' : app.error.message} close={() => (app.error = null)}>
             {#snippet action()}
               {#if app.error?.code === 'micBlocked'}<button type="button" class="sec" onclick={() => api.openMicSettings()}>Abrir ajustes</button>{/if}
               {#if app.saved?.state === 'failed'}<button type="button" class="sec" onclick={() => app.go('history')}>Ver en el historial</button>{/if}

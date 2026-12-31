@@ -5,6 +5,8 @@ on:
     branches: [app]
     paths-ignore: ['**.md', 'docs/**', 'specs/**', 'benchmarks/**', 'tests/fixtures/**']
     tags: ["v*"]
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**', 'specs/**', 'benchmarks/**', 'tests/fixtures/**']
   workflow_dispatch:
 
 concurrency:
@@ -95,9 +97,92 @@ jobs:
         with:
           name: capturas
           path: capturas
+
+  linux:
+    # La version mas antigua que se admite: lo armado aqui funciona en las siguientes.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cargo/bin/tauri-driver
+          key: tauri-driver-2
+      - name: Lo que hace falta para armarla y probarla
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libpulse-dev libdbus-1-dev cmake \
+            glslc libvulkan-dev spirv-headers \
+            desktop-file-utils webkit2gtk-driver gnome-keyring dbus-x11 xvfb ffmpeg imagemagick \
+            pipewire pipewire-pulse wireplumber pulseaudio-utils
+          [ -x ~/.cargo/bin/tauri-driver ] || cargo install tauri-driver --locked
+      - name: Motor, puente del navegador y linea de comandos
+        run: |
+          out="$PWD/apps/desktop/src-tauri/engine"
+          mkdir -p "$out"
+          ENGINE_LIBS_DIR="$out" cargo build --locked --release -p engine -p native-host -p transcriber-cli --features engine/gpu
+          cp target/release/transcriber-engine target/release/transcriber-bridge "$out"
+          cp target/release/libsherpa-onnx-c-api.so target/release/libonnxruntime.so "$out"
+          strip --strip-unneeded "$out"/*
+          ls -la "$out"
+      - name: Ventana e instalador
+        working-directory: apps/desktop
+        run: |
+          # La cache conserva los instaladores de versiones anteriores.
+          rm -rf ../../target/release/bundle
+          npm ci
+          npx tauri build --bundles deb
+          cp ../../target/release/bundle/deb/*.deb ../../Transcriptor-local.deb
+      - uses: actions/cache@v6
+        with:
+          path: modelos
+          key: modelos-ligeros-1
+          enableCrossOsArchive: true
+      - name: Instalar y transcribir con lo instalado
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends ./Transcriptor-local.deb
+          ! ldd "/usr/lib/Transcriptor local/transcriber-engine" | grep 'not found'
+          curl -sSLo es.wav https://raw.githubusercontent.com/handy-computer/transcribe.cpp/fcdf11c/samples/fleurs-es.wav
+          target/release/transcriber-cli es.wav --ligero --modelos modelos --motor "/usr/lib/Transcriptor local/transcriber-engine" --srt | tee salida.srt
+          grep -q -- "-->" salida.srt
+      - name: Usar la app instalada
+        run: |
+          mkdir -p capturas
+          xvfb-run dbus-run-session -- bash -c 'echo -n x | gnome-keyring-daemon --unlock --components=secrets && python3 -u tests/e2e/installed_linux.py modelos es.wav capturas/instalada.png'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: instalador-linux
+          path: Transcriptor-local.deb
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: capturas-linux
+          path: capturas
+
+  publicar:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
       - name: Publicar la version
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: gh release create "$GITHUB_REF_NAME" Transcriptor-local-setup.exe --title "$GITHUB_REF_NAME" --generate-notes
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -n instalador -n instalador-linux
+          gh release create "$GITHUB_REF_NAME" instalador/Transcriptor-local-setup.exe instalador-linux/Transcriptor-local.deb --title "$GITHUB_REF_NAME" --generate-notes

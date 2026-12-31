@@ -3,6 +3,10 @@
 //! Un archivo por pista. Cada bloque: paquetes (u32), largo (u32), nonce (24 bytes) y
 //! texto cifrado. Un bloque a medias por un cierre inesperado se ignora al leer.
 
+mod ogg;
+
+pub use ogg::write_ogg;
+
 use std::{
     fs::{self, File, OpenOptions},
     io::{BufReader, Read, Seek, SeekFrom, Write},
@@ -290,6 +294,31 @@ mod tests {
         assert!(s.read(5, Track::Mic, 0, 1000).unwrap().is_empty());
         let per_hour = s.size_bytes() as f64 * 3600.0 / 37.0 / 1e6;
         assert!(per_hour < 14.0, "{per_hour} MB por hora");
+    }
+
+    #[test]
+    fn descarga_un_ogg_que_dura_y_suena_igual() {
+        use application::AudioSource as _;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.ogg");
+        for ms in [2_345, 25_000] {
+            let mut pcm = voice(25);
+            pcm.truncate(ms_to_samples(ms));
+            let piece = |from, len| Ok(pcm[ms_to_samples(from)..ms_to_samples(from + len)].to_vec());
+            write_ogg(&mut File::create(&path).unwrap(), ms, piece).unwrap();
+            let mut file = media_files::FileSource::open(&path).unwrap();
+            let mut got = vec![];
+            loop {
+                match file.next().unwrap() {
+                    application::Block::Audio(pcm) => got.extend(pcm),
+                    application::Block::Idle => {}
+                    application::Block::End => break,
+                }
+            }
+            assert!(got.len().abs_diff(pcm.len()) < SAMPLE_RATE / 20, "{} frente a {}", got.len(), pcm.len());
+            got.resize(pcm.len(), 0.0);
+            assert!(likeness(&pcm, &got) > 0.95, "{}", likeness(&pcm, &got));
+        }
     }
 
     #[test]

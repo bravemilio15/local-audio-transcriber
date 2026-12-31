@@ -3,6 +3,7 @@
   import { app } from '../lib/app.svelte';
   import { iconOfSource } from '../lib/sources';
   import { summary } from '../lib/text';
+  import Download from '../parts/Download.svelte';
   import Icon from '../parts/Icon.svelte';
 
   let search = $state('');
@@ -30,6 +31,28 @@
     const wait = setTimeout(load, search ? 120 : 0);
     return () => clearTimeout(wait);
   });
+
+  let naming = $state<number | null>(null);
+  /** Al soltar el campo guarda; Escape lo deja como estaba. */
+  async function rename(s: SessionInfo, e: Event) {
+    if (naming !== s.id) return;
+    naming = null;
+    const title = (e.currentTarget as HTMLInputElement).value.trim();
+    if (!title || title === s.title) return;
+    const before = s.title;
+    s.title = title;
+    try {
+      await api.rename(s.id, title);
+    } catch (x) {
+      s.title = before;
+      app.error = failure(x);
+    }
+  }
+  const ready = (field: HTMLInputElement) => field.select();
+  function key(e: KeyboardEvent) {
+    if (e.key === 'Escape') naming = null;
+    if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
+  }
 
   async function remove(id: number) {
     leaving = id;
@@ -63,12 +86,17 @@
     <div class="search e d1"><Icon name="search" size={20} /><input type="search" aria-label="Buscar en todo lo transcrito" placeholder="Buscar en todo lo transcrito" bind:value={search} /></div>
     {#each items as s, i (s.id)}
       <div class={[`item e d${Math.min(5, i + 1)}`, leaving === s.id && 'leaving']}>
-        <button type="button" class="open" onclick={() => app.openDocument(s.id)}>
-          {#if logos[s.source]}<img src={logos[s.source]} width="26" height="26" alt={s.source} />{:else}<span class="kind"><Icon name={iconOfSource(s.source)} size={26} /></span>{/if}
-          <span class="grow"><b>{s.title}</b><small>{s.snippet ?? summary(s)}</small></span>
-        </button>
+        {#snippet logo()}{#if logos[s.source]}<img src={logos[s.source]} width="26" height="26" alt={s.source} />{:else}<span class="kind"><Icon name={iconOfSource(s.source)} size={26} /></span>{/if}{/snippet}
+        {#if naming === s.id}
+          <!-- svelte-ignore a11y_autofocus -->
+          <div class="open">{@render logo()}<input class="name" aria-label="Nombre" value={s.title} maxlength="200" autofocus {@attach ready} onblur={(e) => rename(s, e)} onkeydown={key} /></div>
+        {:else}
+          <button type="button" class="open" onclick={() => app.openDocument(s.id)}>{@render logo()}<span class="grow"><b>{s.title}</b><small>{s.snippet ?? summary(s)}</small></span></button>
+        {/if}
         {#if s.state === 'failed' && s.has_audio}<button type="button" class="sec" disabled={!!app.active} onclick={() => app.resume(s)}>Continuar</button>{/if}
-        <button type="button" class="icon quiet" aria-label="Borrar {s.title}" onclick={() => remove(s.id)}><Icon name="trash" size={21} /></button>
+        <button type="button" class="icon quiet" aria-label="Cambiar el nombre de {s.title}" title="Cambiar el nombre" onclick={() => (naming = s.id)}><Icon name="edit" size={21} /></button>
+        <Download id={s.id} title={s.title} icon />
+        <button type="button" class="icon quiet" title="Borrar" aria-label="Borrar {s.title}" onclick={() => remove(s.id)}><Icon name="trash" size={21} /></button>
       </div>
     {:else}
       <p class="soft none">Nada coincide con esa búsqueda.</p>
@@ -88,6 +116,7 @@
   .search { position: relative; margin-bottom: 16px; color: var(--t2); }
   .search :global(svg) { position: absolute; left: 16px; top: 15px; }
   input { width: 100%; height: 50px; padding: 0 16px 0 46px; border: 1px solid var(--l2); border-radius: 14px; background: var(--c); color: var(--t); }
+  .name { height: 44px; padding: 0 12px; font-weight: 500; }
   .item { display: flex; align-items: center; gap: 4px; min-height: 72px; max-height: 120px; border-bottom: 1px solid var(--l); transition: max-height .26s var(--ease), min-height .26s var(--ease), opacity .14s; }
   .leaving { min-height: 0; max-height: 0; opacity: 0; overflow: hidden; }
   .open { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; min-height: 68px; padding: 8px 12px; text-align: left; }

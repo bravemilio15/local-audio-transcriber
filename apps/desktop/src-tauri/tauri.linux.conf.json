@@ -1,0 +1,18 @@
+{
+  "bundle": {
+    "targets": ["deb"],
+    "resources": {
+      "engine/": "./",
+      "../../extension/": "extension/",
+      "../../../THIRD-PARTY.md": "THIRD-PARTY.md"
+    },
+    "linux": {
+      "deb": {
+        "section": "sound",
+        "depends": ["libpulse0", "libgtk-layer-shell0", "libdbus-1-3", "libgomp1"],
+        "recommends": ["libvulkan1", "gnome-keyring"],
+        "desktopTemplate": "linux.desktop"
+      }
+    }
+  }
+}

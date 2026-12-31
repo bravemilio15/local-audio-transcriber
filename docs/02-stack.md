@@ -17,14 +17,15 @@
 | Audio por app, Windows | WASAPI process loopback | — |
 | Lista de apps que suenan | Sesiones de audio de Windows (`IAudioSessionManager2`) | — |
 | Micrófono | WASAPI, en una pista aparte | — |
-| Audio por app, Linux (pendiente) | PipeWire | — |
+| Audio por app y micrófono, Linux | Protocolo de PulseAudio, que PipeWire atiende (`libpulse-binding`) | API propia de PipeWire |
+| Bolita en Wayland | `gtk-layer-shell`, abierta al usarla | XWayland |
 | Lectura de archivos | Symphonia, con libopus para las notas de voz | FFmpeg, si está instalado |
 | Historial | SQLite con búsqueda de texto, cifrado con SQLCipher | — |
 | Audio guardado | Opus cifrado con XChaCha20-Poly1305 | AES-256-GCM |
 | Clave de cifrado | Almacén de credenciales del sistema (`keyring`) | — |
 | Extensión | JavaScript sin dependencias, Manifest V3, `tabCapture` | — |
 | Puente con la extensión | Native messaging | — |
-| Instaladores | `.exe`; `.deb` pendiente | AppImage |
+| Instaladores | `.exe` y `.deb` | AppImage |
 
 ## Modelos
 
@@ -97,6 +98,10 @@ La app muestra estos avisos en Ajustes, desde [`THIRD-PARTY.md`](../THIRD-PARTY.
 
 **SQLCipher.** Cifra el archivo completo, incluido el índice de búsqueda, sin cambiar las consultas. Su fabricante estima entre 5 y 15 % de sobrecarga; falta medirla aquí. Detalles en [07-privacidad.md](07-privacidad.md).
 
+**PulseAudio en vez de la API de PipeWire.** Escuchar una sola app es una opción del propio protocolo, funciona con los dos servidores y no exige compilar contra una versión de PipeWire.
+
+**gtk-layer-shell.** En Wayland una ventana normal no elige su lugar ni se queda encima de las demás; una capa sí. La tienen COSMIC, KDE y Sway. En GNOME, que no la ofrece, la app corre sobre XWayland.
+
 **Symphonia.** Evita incluir FFmpeg. Para Opus se usa libopus, la implementación de referencia, porque symphonia-opus es muy reciente.
 
 ## Descartado
@@ -112,6 +117,6 @@ La app muestra estos avisos en Ajustes, desde [`THIRD-PARTY.md`](../THIRD-PARTY.
 
 ## Riesgo de la interfaz en Linux
 
-En Linux con NVIDIA, WebKitGTK puede mostrar la ventana en blanco. El arreglo conocido (`WEBKIT_DISABLE_DMABUF_RENDERER=1`) puede volverla más lenta. Se prueba cuando se retome Linux; si no va fluida, se evalúa Slint. Posponerlo tiene un costo: cambiar de interfaz con la app ya hecha obliga a rehacer las pantallas. Slint, a su vez, no acepta archivos arrastrados en Wayland.
+En Linux con NVIDIA, WebKitGTK puede mostrar la ventana en blanco. El arreglo conocido (`WEBKIT_DISABLE_DMABUF_RENDERER=1`) puede volverla más lenta. Falta probarlo con una NVIDIA real; si no va fluida, se evalúa Slint. Slint, a su vez, no acepta archivos arrastrados en Wayland.
 
 Los números entre corchetes remiten a [06-referencias.md](06-referencias.md).

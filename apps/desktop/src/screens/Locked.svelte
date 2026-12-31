@@ -21,7 +21,7 @@
 <form onsubmit={(e) => { e.preventDefault(); void attempt(api.unlock(code)); }}>
   <div class="grow-in"><Mark kind="warning" size={48} /></div>
   <h1 class="e d1">Tu historial está cerrado</h1>
-  <p class="e d2 soft">Falta la clave que lo abre, quizá porque cambió tu cuenta de Windows. Escribe el código de recuperación que guardaste.</p>
+  <p class="e d2 soft">Falta la clave que lo abre, quizá porque cambió tu cuenta de usuario. Escribe el código de recuperación que guardaste.</p>
   <label class="e d3">Código de recuperación<input bind:value={code} autocomplete="off" spellcheck="false" aria-invalid={!!error} aria-describedby="error" /></label>
   <p id="error" class="small" role="alert">{error}</p>
   <div class="row wrap e d4"><button type="submit" class="pri" disabled={!code.trim()}>Abrir mi historial</button><button type="button" class="sec" onclick={() => (fresh = true)}>No tengo el código</button></div>

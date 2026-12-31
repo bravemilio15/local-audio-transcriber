@@ -47,6 +47,14 @@ impl EngineClient {
 
     fn process(&mut self) -> Result<&mut Process> {
         if self.process.is_none() {
+            // Con prioridad menor que la del juego; en Windows se pide más abajo.
+            #[cfg(target_os = "linux")]
+            let mut command = {
+                let mut c = Command::new("nice");
+                c.args(["-n", "5"]).arg(&self.program);
+                c
+            };
+            #[cfg(not(target_os = "linux"))]
             let mut command = Command::new(&self.program);
             command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
             #[cfg(windows)]

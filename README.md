@@ -6,16 +6,24 @@ Pasa a texto lo que suena en tu PC, en español y sin subir nada a internet.
 - Escucha **una sola pestaña**, con la extensión para Edge, Chrome o Brave.
 - Lee notas de voz de WhatsApp, audios y videos de hasta varias horas, uno o varios seguidos.
 - Separa hasta ocho personas, incluye tu micrófono aparte y marca música y otros sonidos.
-- Guarda el historial cifrado, con búsqueda, correcciones y exportación a TXT y SRT.
+- Guarda el historial cifrado, con búsqueda, nombres y correcciones. Descarga el texto en TXT o SRT, el audio en OGG y el video original.
 - Vuelve a escuchar desde cualquier palabra, y ve el video si vino de uno.
 
-Estado: primera versión, en pruebas. Funciona en Windows 11; Linux está pendiente.
+Estado: primera versión, en pruebas. Funciona en Windows 11 y en Ubuntu 24.04, Pop!_OS 24.04 o más nuevos.
 
 ## Instalar
+
+En Windows:
 
 1. Descarga el instalador desde [Releases](https://github.com/bravemilio15/local-audio-transcriber/releases).
 2. Windows puede mostrar un aviso porque el programa no está firmado: **Más información**, **Ejecutar de todas formas**.
 3. La primera vez, la app descarga los modelos (0,7 GB, o 3 GB con tarjeta gráfica dedicada). Después funciona sin internet.
+
+En Linux, descarga el `.deb` y ábrelo con la tienda de aplicaciones, o desde una terminal:
+
+```bash
+sudo apt install ./Transcriptor-local.deb
+```
 
 Va mejor con una tarjeta gráfica de 6 GB o más. Sin ella usa un modelo más ligero.
 
@@ -25,6 +33,8 @@ Queda sobre las demás ventanas para grabar sin abrir la app: un clic, eliges qu
 
 Arrástrala a donde quieras o suéltale un audio. Si la lanzas contra un lado de la pantalla, se queda pegada y se aclara; un clic o un jalón la despegan. Con el **clic derecho** se minimiza, se oculta o se apaga. En **Ajustes** se elige si se ve siempre, solo al grabar o nunca, y si sale al compartir pantalla. No se ve sobre juegos en pantalla completa exclusiva.
 
+En Linux siempre sale al compartir pantalla.
+
 ## Enviarle un audio
 
 - **Abrir con**, desde WhatsApp, Telegram, el Explorador o cualquier app que tenga esa opción.
@@ -32,7 +42,11 @@ Arrástrala a donde quieras o suéltale un audio. Si la lanzas contra un lado de
 - Copiar el audio y pegarlo en la ventana con Ctrl+V.
 - Arrastrarlo a la ventana, o elegirlo desde ella.
 
+En Linux, el clic derecho ofrece **Abrir con**.
+
 Si hay algo en marcha, los audios esperan su turno. El programa con el que ya abres tu música no cambia.
+
+En Linux todavía no se puede cambiar la velocidad al volver a escuchar, ni ver el video.
 
 ## Privacidad
 
@@ -42,7 +56,7 @@ Antes de transcribir a otras personas, avísales y pide su permiso.
 
 ## Desarrollar
 
-Requiere Rust, Node 22, CMake y Visual Studio Build Tools. Para la GPU, también el [SDK de Vulkan](https://vulkan.lunarg.com/).
+Requiere Rust, Node 22 y CMake. En Windows, también Visual Studio Build Tools y, para la GPU, el [SDK de Vulkan](https://vulkan.lunarg.com/). En Linux, los paquetes que instala [`ci.yml`](.github/workflows/ci.yml).
 
 ```powershell
 cargo test                                          # reglas, historial, audio y captura
@@ -53,7 +67,7 @@ npm ci
 npm run dev                                         # interfaz con datos de ejemplo, en el navegador
 ```
 
-El instalador se arma en GitHub: [`installer.yml`](.github/workflows/installer.yml).
+Los instaladores se arman en GitHub: [`installer.yml`](.github/workflows/installer.yml).
 
 | Documento | Contenido |
 |---|---|

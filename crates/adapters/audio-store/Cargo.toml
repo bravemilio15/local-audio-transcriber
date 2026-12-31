@@ -15,4 +15,5 @@ getrandom = "0.3"
 sha2 = "0.11"
 
 [dev-dependencies]
+media-files.workspace = true
 tempfile.workspace = true

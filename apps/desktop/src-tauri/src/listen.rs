@@ -30,7 +30,7 @@ pub fn is_video(path: &Path) -> bool {
     extension(path).is_some_and(|e| ["mp4", "mov", "mkv", "webm"].contains(&e.as_str()))
 }
 
-fn extension(path: &Path) -> Option<String> {
+pub fn extension(path: &Path) -> Option<String> {
     Some(path.extension()?.to_string_lossy().to_lowercase())
 }
 
@@ -53,12 +53,20 @@ pub fn header(len_ms: u64) -> Vec<u8> {
 }
 
 /// La app y el micrófono juntos, con el largo exacto que se pide.
-pub fn samples(l: &Library, id: i64, from_ms: u64, len_ms: u64) -> Result<Vec<u8>> {
+pub fn mixed(l: &Library, id: i64, from_ms: u64, len_ms: u64) -> Result<Vec<f32>> {
     let mut pcm = l.audio.read(id, Track::Main, from_ms, len_ms)?;
     let mic = l.audio.read(id, Track::Mic, from_ms, len_ms)?;
     pcm.resize((len_ms * PER_MS / 2) as usize, 0.0);
-    pcm.iter_mut().zip(&mic).for_each(|(a, b)| *a += b);
-    Ok(pcm.iter().flat_map(|v| ((v.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes()).collect())
+    pcm.iter_mut().zip(&mic).for_each(|(a, b)| *a = (*a + b).clamp(-1.0, 1.0));
+    Ok(pcm)
+}
+
+/// Lo mismo, como lo lleva un WAV.
+pub fn samples(l: &Library, id: i64, from_ms: u64, len_ms: u64) -> Result<Vec<u8>> {
+    Ok(mixed(l, id, from_ms, len_ms)?
+        .iter()
+        .flat_map(|v| ((v * 32767.0) as i16).to_le_bytes())
+        .collect())
 }
 
 /// `bytes=desde-hasta`, limitado a un trozo. `None` si pide algo que no existe.

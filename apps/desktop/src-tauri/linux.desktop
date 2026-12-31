@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name={{name}}
+Comment=Pasa a texto lo que suena en tu PC, sin internet
+Exec={{exec}} %F
+Icon={{icon}}
+Terminal=false
+Categories=AudioVideo;Audio;Utility;
+Keywords=transcribir;audio;voz;texto;subtítulos;
+StartupWMClass=transcriptor-local
+StartupNotify=true
+MimeType=audio/ogg;audio/opus;audio/x-opus+ogg;audio/x-vorbis+ogg;audio/mpeg;audio/mp4;audio/x-m4a;audio/aac;audio/wav;audio/x-wav;audio/flac;audio/webm;video/mp4;video/quicktime;video/webm;video/x-matroska;

@@ -76,10 +76,19 @@
   $effect(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     let last = 0;
-    let frame = requestAnimationFrame(function tick(t) {
-      frame = requestAnimationFrame(tick);
-      if (document.hidden || t - last < 32) return; // 30 cuadros por segundo como máximo
-      const dt = Math.min(0.06, (t - last) / 1000);
+    let frame = 0;
+    let timer = 0;
+    // Con pausas en vez de despertar en cada cuadro: 30 por segundo como máximo, menos si nada
+    // cambia, y casi ninguno si la persona está en otra ventana.
+    const again = () => {
+      const quiet = mood !== 'live' && mood !== 'working' && mood !== 'loading';
+      const wait = !document.hasFocus() ? (quiet ? 1000 : 100) : quiet ? 100 : 26;
+      timer = window.setTimeout(() => (frame = requestAnimationFrame(tick)), wait);
+    };
+    function tick(t: number) {
+      again();
+      if (document.hidden) return;
+      const dt = Math.min(0.12, (t - last) / 1000);
       last = t;
       const target = motion[mood];
       const ease = 1 - Math.exp(-dt * 5);
@@ -89,8 +98,12 @@
       volume += (heard - volume) * (1 - Math.exp(-dt * 9));
       phase += dt * (now[0] + volume * 0.8);
       draw();
-    });
-    return () => cancelAnimationFrame(frame);
+    }
+    again();
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
   });
 </script>
 

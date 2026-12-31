@@ -1,10 +1,12 @@
 <script lang="ts">
   import { listen } from '@tauri-apps/api/event';
+  import { tick } from 'svelte';
   import { api, failure, type Active, type AppInfo, type View } from '../lib/api';
   import { app } from '../lib/app.svelte';
   import { iconOf } from '../lib/sources';
   import { clock } from '../lib/text';
   import Icon from '../parts/Icon.svelte';
+  import NameField from '../parts/Name.svelte';
   import Logo from '../parts/Logo.svelte';
   import Switch from '../parts/Switch.svelte';
 
@@ -46,6 +48,10 @@
     if (!box) return;
     const watch = new ResizeObserver(() => void api.panelHeight(box!.offsetHeight));
     watch.observe(box);
+    // En Linux una ventana oculta no dibuja, y sin dibujar nadie avisa de la medida.
+    void view;
+    void apps;
+    void tick().then(() => box && api.panelHeight(box.offsetHeight));
     return () => watch.disconnect();
   });
   // La lista solo se actualiza con el panel a la vista.
@@ -94,7 +100,7 @@
     if (chosen === MIC) await app.begin(api.startMicrophone, { ...base, title: 'Conversación', source: 'el micrófono', mic: false });
     else if (selected) await app.beginApp(selected);
     starting = false;
-    if (app.error) problem = app.error.code === 'micBlocked' ? 'Windows no deja usar el micrófono. Permítelo en la ventana de la app.' : app.error.message;
+    if (app.error) problem = app.error.code === 'micBlocked' ? 'El sistema no deja usar el micrófono. Permítelo en la ventana de la app.' : app.error.message;
     else await api.panelClose();
   }
   async function control(action: 'pause' | 'mute' | 'stop') {
@@ -146,6 +152,7 @@
         {/each}
       {:else if view?.mode === 'saved'}
         <div class="row"><div class="info grow"><b>Guardado</b><small>{view.detail}</small></div><button type="button" class="pri" onclick={() => api.showMain(view!.session)}>Leer</button></div>
+        {#if view.session !== null}<div class="title"><NameField id={view.session} /></div>{/if}
       {:else if view?.mode === 'error'}
         <div class="info"><b>Algo no salió bien</b><small>{view.detail}</small></div>
         <button type="button" class="link" onclick={() => api.showMain()}>Abrir la ventana</button>
@@ -159,6 +166,7 @@
   /* El margen es SHADOW en ball.rs. */
   .space { padding: 24px; }
   .panel { padding: 12px; border-radius: 20px; background: var(--c); color: var(--t); box-shadow: 0 0 0 1px var(--l), 0 8px 22px rgba(0, 0, 0, .26); animation-duration: .24s; }
+  .title { padding: 6px 12px 8px; }
   .head { display: flex; align-items: center; padding-left: 12px; }
   h2 { flex: 1; font-size: 18px; }
   .list { display: grid; gap: 2px; margin: 4px 0; }
