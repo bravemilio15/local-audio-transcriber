@@ -14,13 +14,24 @@
 | Instantáneas | Que TXT y SRT no cambien solos | insta | 2 |
 | Interfaz | Componentes y pantallas | Vitest | 2 |
 | Fallos | Motor caído, sin VRAM, archivo dañado, micrófono desconectado o bloqueado | Rust | 2 |
-| Extremo a extremo | La app real | WebdriverIO | 2 |
+| Extremo a extremo | La app real | tauri-driver en Linux, pywinauto en Windows | 2 |
 | Cifrado | Archivos ilegibles sin la clave; recuperación con el código | Rust | 2 |
 | Resistencia | 4 horas seguidas; 12 antes de cada versión | Script propio | 3 |
 | Extensión | Tomar una pestaña entre tres | Playwright | 6 |
 | Fuzzing | Audios malformados | cargo-fuzz | 7 |
 | Mutación | Si las pruebas detectan errores | cargo-mutants | 7 |
 | Seguridad | Dependencias vulnerables | cargo-audit, `npm audit` | 1 |
+
+### Lo que ya existe
+
+| Prueba | Dónde |
+|---|---|
+| Unitarias y propiedades | Dentro de cada paquete de `crates/` |
+| Sesión completa con motor que se cae, micrófono desconectado y PC suspendida | `crates/application/src/tests.rs` |
+| Interfaz: agrupar y ordenar el texto | `apps/desktop/src/lib/text.test.ts` |
+| Extremo a extremo, con motor de mentira y con la app instalada | [`tests/e2e`](../tests/e2e/README.md) |
+
+Lo demás de la tabla está planeado. Las pruebas usan `cargo test`, no cargo-nextest.
 
 ## TDD
 

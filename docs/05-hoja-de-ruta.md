@@ -11,11 +11,14 @@ Pruebas pequeñas y desechables. Si alguna falla, se cambia el stack antes de co
 - [x] Windows muestra qué apps suenan y los micrófonos conectados (probado con Edge, Genshin Impact y Steam)
 - [x] Se captura una sola app mientras otra suena (Edge con un juego abierto)
 - [ ] Discord aparece y se captura durante una llamada
-- [ ] SQLCipher compila en Windows y la búsqueda de texto funciona cifrada
-- [ ] symphonia-opus lee notas de voz reales de WhatsApp
-- [ ] El motor se puede empaquetar en un instalador
+- [x] SQLCipher compila en Windows y la búsqueda de texto funciona cifrada
+- [x] Se leen archivos Ogg Opus, el formato de las notas de voz de WhatsApp
+- [ ] Se lee una nota de voz real de WhatsApp
+- [x] El motor se puede empaquetar en un instalador: 19 MB, sin los modelos
 
 ## Fases
+
+El código de las fases 1 a 7 está escrito. Una fase se da por terminada cuando cumple su criterio en la PC del autor.
 
 | Fase | Entrega | Lista cuando |
 |---|---|---|
@@ -27,6 +30,26 @@ Pruebas pequeñas y desechables. Si alguna falla, se cambia el stack antes de co
 | 6. Extensión | Una pestaña entre varias | Con 3 videos sonando se captura solo 1 |
 | 7. Instalador | `.exe` | Se instala en un equipo limpio |
 | Pendiente: Linux | Captura con PipeWire, ventana en Pop!_OS y `.deb` | Funciona igual que en Windows |
+
+## Comprobado sin la PC del autor
+
+En las máquinas Windows de GitHub, que no tienen GPU ni sonido, el 31 de diciembre de 2026:
+
+- El instalador se instala, la app abre y transcribe bien una frase real en español con el modelo ligero.
+- El texto se guarda y se vuelve a leer; la app sigue en segundo plano y se reabre.
+- La clave se guarda en el almacén de credenciales de Windows.
+- El puente de la extensión, solo en Linux y con mensajes simulados.
+
+## Falta probar en la PC del autor
+
+- [ ] Instalar y descargar los modelos
+- [ ] Capturar Edge con un juego abierto, y Discord en una llamada
+- [ ] Micrófono: incluirlo, silenciarlo y desconectarlo
+- [ ] Una nota de voz real de WhatsApp
+- [ ] La extensión, con varias pestañas sonando
+- [ ] Una sesión de más de una hora: memoria y numeración de las personas
+- [ ] Liberación de la GPU tras tres minutos sin uso
+- [ ] Bandeja y arranque con Windows
 
 ## Riesgos
 
