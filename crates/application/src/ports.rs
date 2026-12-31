@@ -10,8 +10,8 @@ pub enum Error {
     Engine(String),
     #[error("no se pudo leer el audio: {0}")]
     Audio(String),
-    /// Windows no deja usar el micrófono.
-    #[error("Windows bloquea el micrófono")]
+    /// El sistema no deja usar el micrófono.
+    #[error("el sistema bloquea el micrófono")]
     MicBlocked,
     #[error("no queda espacio en el disco")]
     DiskFull,
