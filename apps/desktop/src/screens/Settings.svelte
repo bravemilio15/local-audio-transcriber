@@ -22,7 +22,6 @@
 
   let help = $state<string | null>(null);
   let erasing = $state(false);
-  let notices = $state<string | null>(null);
   const toggle = (key: string) => (help = help === key ? null : key);
   const missing = $derived(app.boot?.models.largeMissing ?? 0);
   const downloading = $derived(app.download && !app.download.error);
@@ -99,10 +98,9 @@
   <div class="row wrap foot e d5">
     <button type="button" class="danger" onclick={() => (erasing = true)}>Borrar todo el historial</button>
     <span class="grow"></span>
-    <button type="button" class="quiet" onclick={async () => (notices = notices ? null : await api.licenses())}>Licencias</button>
+    <button type="button" class="quiet" onclick={() => app.go('licenses')}>Licencias</button>
     <span class="soft small">Versión {app.boot?.version}</span>
   </div>
-  {#if notices}<pre class="fade">{notices}</pre>{/if}
 </div>
 
 {#if erasing}
@@ -128,6 +126,5 @@
   .tip { margin: 4px 0 8px; padding: 12px 14px; border-radius: 12px; background: var(--s); font-size: 15px; }
   .foot { padding-top: 18px; }
   .foot .danger { margin-left: -16px; }
-  pre { white-space: pre-wrap; padding: 16px; border-radius: 12px; background: var(--b); font-size: 13px; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 22px; }
 </style>

@@ -1,6 +1,6 @@
 # Avisos de terceros
 
-Transcriptor local es software libre con licencia MIT. Usa el trabajo de otras personas, cada uno con su licencia.
+Transcriptor local es software libre con licencia MIT. Usa el trabajo de otras personas, cada uno con su licencia. Los textos completos están en [`licencias`](licencias) y dentro de la app, en Ajustes.
 
 ## Modelos
 

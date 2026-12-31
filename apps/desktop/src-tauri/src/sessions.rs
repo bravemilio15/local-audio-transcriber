@@ -13,6 +13,8 @@ pub struct Active {
     pub source: String,
     pub mic: bool,
     pub live: bool,
+    /// No se oye nada desde hace rato.
+    pub silent: bool,
     pub session: Option<i64>,
 }
 
@@ -97,6 +99,7 @@ pub fn start(app: &AppHandle, job: Job) -> Result<()> {
             source: source.clone(),
             mic,
             live,
+            silent: false,
             session: None,
         });
         (job, title, source, mic, file)
@@ -123,6 +126,15 @@ pub fn start(app: &AppHandle, job: Job) -> Result<()> {
                 *state.active.lock().unwrap() = None;
             }
             let _ = app.emit("progress", &p);
+            if let Progress::Notice {
+                notice: notice @ (Notice::Silent | Notice::SoundBack),
+            } = &p
+            {
+                if let Some(a) = state.active.lock().unwrap().as_mut() {
+                    a.silent = *notice == Notice::Silent;
+                }
+                tray::update(&app);
+            }
         };
         let mut engine = state.engine.clone();
         let deps = Deps {

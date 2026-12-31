@@ -107,7 +107,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         install_extension,
         open_mic_settings,
         open_releases,
-        licenses
+        open_code
     ]
 }
 
@@ -697,8 +697,8 @@ fn open_releases(app: AppHandle) -> Answer<()> {
 }
 
 #[tauri::command(async)]
-fn licenses() -> &'static str {
-    include_str!("../../../../THIRD-PARTY.md")
+fn open_code(app: AppHandle) -> Answer<()> {
+    Ok(app.opener().open_url(env!("CARGO_PKG_REPOSITORY"), None::<&str>)?)
 }
 
 /// Pregunta a GitHub si hay una versión nueva. No envía ningún dato de la persona.

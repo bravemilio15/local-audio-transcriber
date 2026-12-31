@@ -2,7 +2,7 @@ import { listen } from '@tauri-apps/api/event';
 import { api, failure, type Active, type AppInfo, type Boot, type Download, type Failure, type NoticeKind, type Progress, type Segment, type SessionInfo, type Settings, type Step } from './api';
 import { insert } from './text';
 
-export type Screen = 'loading' | 'locked' | 'welcome' | 'capture' | 'file' | 'tab' | 'live' | 'processing' | 'saved' | 'history' | 'detail' | 'settings';
+export type Screen = 'loading' | 'locked' | 'welcome' | 'capture' | 'file' | 'tab' | 'live' | 'processing' | 'saved' | 'history' | 'detail' | 'settings' | 'licenses';
 
 /** Frases que se muestran en vivo. El resto está en el historial. */
 const LIVE_LINES = 200;
@@ -73,7 +73,7 @@ class App {
   private async join(active: Active) {
     this.active = active;
     // Si otro audio empieza solo, no se interrumpe lo que la persona está leyendo.
-    if (!this.following || !['history', 'detail', 'settings'].includes(this.screen)) this.screen = 'live';
+    if (!this.following || !['history', 'detail', 'settings', 'licenses'].includes(this.screen)) this.screen = 'live';
     this.following = false;
     if (active.session !== null) {
       const doc = await api.open(active.session);

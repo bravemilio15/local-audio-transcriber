@@ -1,12 +1,14 @@
 <script lang="ts">
   import { app, type Screen } from './lib/app.svelte';
   import { api } from './lib/api';
+  import Ball from './parts/Ball.svelte';
   import Icon, { type IconName } from './parts/Icon.svelte';
   import Message from './parts/Message.svelte';
   import Waiting from './parts/Waiting.svelte';
   import Capture from './screens/Capture.svelte';
   import Detail from './screens/Detail.svelte';
   import History from './screens/History.svelte';
+  import Licenses from './screens/Licenses.svelte';
   import Live from './screens/Live.svelte';
   import Locked from './screens/Locked.svelte';
   import Processing from './screens/Processing.svelte';
@@ -18,11 +20,18 @@
   const nav: { name: string; icon: IconName; screen: Screen; also: Screen[] }[] = [
     { name: 'Capturar', icon: 'capture', screen: 'capture', also: [] },
     { name: 'Historial', icon: 'history', screen: 'history', also: ['detail'] },
-    { name: 'Ajustes', icon: 'settings', screen: 'settings', also: [] },
+    { name: 'Ajustes', icon: 'settings', screen: 'settings', also: ['licenses'] },
   ];
   const current = $derived(Math.max(0, nav.findIndex((n) => n.screen === app.screen || n.also.includes(app.screen))));
 
   let dropping = $state(false);
+  let main = $state<HTMLElement>();
+
+  // Cada pantalla empieza desde arriba.
+  $effect(() => {
+    void [app.screen, app.document];
+    main?.scrollTo(0, 0);
+  });
 
   $effect(() => {
     void app.start().then(() => app.followGoto());
@@ -62,7 +71,7 @@
   <div class="layout">
     <nav aria-label="Principal">
       <div class="brand">
-        <svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#2F5F8A" /><path d="M21 10H36L49 23V48A6 6 0 0 1 43 54H21A6 6 0 0 1 15 48V16A6 6 0 0 1 21 10Z" fill="#FCFAF5" /><path d="M36 10L49 23H40A4 4 0 0 1 36 19Z" fill="#A9C9E4" /><path d="M22.5 37V39M28.8 31V45M35.1 34.5V41.5M41.4 37V39" stroke="#2F5F8A" stroke-width="4.4" stroke-linecap="round" fill="none" /></svg>
+        <Ball size={38} />
         <span class="text">Transcriptor local</span>
       </div>
       <div class="items" style:--i={current}>
@@ -73,7 +82,7 @@
       </div>
       <div class="text foot">Todo se queda en este equipo.</div>
     </nav>
-    <main>
+    <main bind:this={main}>
       {#if app.update}
         <div class="column top">
           <Message kind="ok" title="Hay una versión nueva" text="Actualiza cuando quieras." close={() => (app.update = null)}>
@@ -101,6 +110,7 @@
         {:else if app.screen === 'history'}<History />
         {:else if app.screen === 'detail' && app.document !== null}<Detail id={app.document} />
         {:else if app.screen === 'settings'}<Settings />
+        {:else if app.screen === 'licenses'}<Licenses />
         {/if}
       {/key}
       {#if app.waiting.length}<Waiting />{/if}
@@ -122,7 +132,6 @@
   .layout { display: flex; height: 100%; }
   nav { width: 216px; flex: none; padding: 24px 14px; display: flex; flex-direction: column; }
   .brand { display: flex; align-items: center; gap: 12px; padding: 0 6px 26px; font-weight: 600; line-height: 1.2; }
-  .brand svg { flex: none; }
   .items { position: relative; display: flex; flex-direction: column; gap: 4px; }
   .pill { position: absolute; left: 0; top: 0; width: 100%; height: 44px; border-radius: 12px; background: var(--s); transform: translateY(calc(var(--i) * 48px)); transition: transform .32s var(--ease); }
   .items button { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; padding: 0 12px; text-align: left; }

@@ -3,11 +3,17 @@ use std::sync::atomic::Ordering::SeqCst;
 use application::Ball;
 use tauri::{
     AppHandle, Manager, Wry,
+    image::Image,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 
 use crate::{show_window, state::AppState};
+
+const READY: Image = tauri::include_image!("icons/bandeja-lista.png");
+const LIVE: Image = tauri::include_image!("icons/bandeja-grabando.png");
+const SILENT: Image = tauri::include_image!("icons/bandeja-sin-sonido.png");
+const PAUSED: Image = tauri::include_image!("icons/bandeja-en-pausa.png");
 
 fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let state = app.state::<AppState>();
@@ -40,13 +46,11 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 }
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let mut tray = TrayIconBuilder::with_id("main")
+    let tray = TrayIconBuilder::with_id("main")
         .tooltip("Transcriptor local")
         .menu(&menu(app)?)
-        .show_menu_on_left_click(false);
-    if let Some(icon) = app.default_window_icon() {
-        tray = tray.icon(icon.clone());
-    }
+        .show_menu_on_left_click(false)
+        .icon(READY);
     tray.on_tray_icon_event(|tray, event| {
         if let TrayIconEvent::Click {
             button: MouseButton::Left,
@@ -111,13 +115,15 @@ pub fn update(app: &AppHandle) {
             let _ = tray.set_menu(Some(m));
         }
         let state = handle.state::<AppState>();
-        let text = match state.active.lock().unwrap().as_ref() {
-            None => "Transcriptor local".to_string(),
-            Some(a) if a.controls.paused.load(SeqCst) => "Transcriptor local: en pausa".into(),
-            Some(a) if a.live && a.mic && !a.controls.muted.load(SeqCst) => format!("Escuchando {} y tu micrófono", a.source),
-            Some(a) if a.live => format!("Escuchando {}", a.source),
-            Some(a) => format!("Transcribiendo {}", a.title),
+        let (text, icon) = match state.active.lock().unwrap().as_ref() {
+            None => ("Transcriptor local".to_string(), READY),
+            Some(a) if a.controls.paused.load(SeqCst) => ("Transcriptor local: en pausa".into(), PAUSED),
+            Some(a) if a.live && a.silent => (format!("No se oye nada en {}", a.source), SILENT),
+            Some(a) if a.live && a.mic && !a.controls.muted.load(SeqCst) => (format!("Escuchando {} y tu micrófono", a.source), LIVE),
+            Some(a) if a.live => (format!("Escuchando {}", a.source), LIVE),
+            Some(a) => (format!("Transcribiendo {}", a.title), READY),
         };
         let _ = tray.set_tooltip(Some(text));
+        let _ = tray.set_icon(Some(icon));
     });
 }

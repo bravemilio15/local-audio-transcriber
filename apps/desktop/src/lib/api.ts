@@ -173,7 +173,7 @@ export const api = {
   installExtension: () => invoke<void>('install_extension'),
   openMicSettings: () => invoke<void>('open_mic_settings'),
   openReleases: () => invoke<void>('open_releases'),
-  licenses: () => invoke<string>('licenses'),
+  openCode: () => invoke<void>('open_code'),
 };
 
 export function failure(e: unknown): Failure {
