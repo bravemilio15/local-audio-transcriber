@@ -6,7 +6,7 @@ use std::{
 
 use application::*;
 use base64::Engine as _;
-use domain::{SAMPLE_RATE, Segment, Track, to_srt, to_txt};
+use domain::{Segment, Track, to_srt, to_txt};
 use serde::Serialize;
 use tauri::{
     AppHandle, Emitter, Manager, State,
@@ -16,7 +16,7 @@ use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::{
-    queue,
+    listen, queue,
     sessions::{Job, Snapshot, start},
     state::AppState,
     tray,
@@ -84,6 +84,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         control,
         list,
         open,
+        link,
         rename,
         name_speaker,
         merge_speakers,
@@ -302,6 +303,7 @@ fn start_app(app: AppHandle, state: State<AppState>, source: AppInfo) -> Answer<
             mic,
             title: source.name.clone(),
             source: source.name,
+            file: None,
         },
     )?)
 }
@@ -317,6 +319,7 @@ fn start_microphone(app: AppHandle, state: State<AppState>) -> Answer<()> {
             mic: None,
             title: "Conversación".into(),
             source: "el micrófono".into(),
+            file: None,
         },
     )?)
 }
@@ -349,7 +352,7 @@ fn add_audio(app: AppHandle, request: Request<'_>) -> Answer<()> {
         .map(|n| percent_encoding::percent_decode(n.as_bytes()).decode_utf8_lossy().into_owned());
     let name = name.filter(|n| !n.is_empty()).unwrap_or_else(|| "Audio pegado".into());
     let audio = media_files::FileSource::from_bytes(bytes.clone(), &name);
-    queue::add(&app, [(name, audio)]);
+    queue::add(&app, [(name, None, audio)]);
     Ok(())
 }
 
@@ -389,19 +392,59 @@ fn list(state: State<AppState>, search: String) -> Answer<Vec<SessionInfo>> {
 struct Document {
     info: SessionInfo,
     segments: Vec<Segment>,
+    /// Cuándo empieza cada palabra, en el orden de `segments`.
+    starts: Vec<Vec<u64>>,
     names: Vec<(u8, String)>,
+    original: Option<Original>,
+}
+
+/// El archivo del que salió, si sigue en su lugar.
+#[derive(Serialize)]
+struct Original {
+    name: String,
+    video: bool,
 }
 
 #[tauri::command(async)]
 fn open(state: State<AppState>, id: i64) -> Answer<Document> {
     let l = state.library()?;
     let mut segments = l.repo.segments(id)?;
-    segments.iter_mut().for_each(|s| s.words.clear()); // la ventana no los usa y pesan mucho
+    // De cada palabra solo hace falta el comienzo: el texto ya va en la frase.
+    let starts = segments
+        .iter_mut()
+        .map(|s| std::mem::take(&mut s.words).iter().map(|w| w.start_ms).collect())
+        .collect();
+    let path = l.repo.file(id)?.map(PathBuf::from).filter(|p| p.is_file());
     Ok(Document {
         info: l.repo.session(id)?,
         segments,
+        starts,
         names: l.repo.speaker_names(id)?,
+        original: path.map(|p| Original {
+            name: p.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+            video: listen::is_video(&p),
+        }),
     })
+}
+
+/// Une una transcripción con su archivo, elegido por la persona. No se copia.
+#[tauri::command(async)]
+fn link(state: State<AppState>, id: i64, path: PathBuf) -> Answer<()> {
+    let l = state.library()?;
+    let expected = l.repo.session(id)?.duration_ms;
+    let file = media_files::FileSource::open(&path)?;
+    if let Some(total) = file.total_ms().filter(|t| t.abs_diff(expected) > 2000 + expected / 50) {
+        let (is, was) = (total / 1000, expected / 1000);
+        return Err(Error::Other(format!(
+            "Ese archivo dura {}:{:02} y esta transcripción {}:{:02}. Elige el mismo audio o video.",
+            is / 60,
+            is % 60,
+            was / 60,
+            was % 60
+        ))
+        .into());
+    }
+    Ok(l.repo.set_file(id, &path.to_string_lossy())?)
 }
 
 #[tauri::command(async)]
@@ -482,27 +525,13 @@ fn export(state: State<AppState>, id: i64, path: Option<PathBuf>) -> Answer<Stri
     Ok(text)
 }
 
-/// Un tramo del audio guardado, como WAV, para volver a oírlo.
+/// Un tramo del audio guardado, como WAV. Para Linux, donde la ventana no lee `sonido:`.
 #[tauri::command(async)]
 fn clip(state: State<AppState>, id: i64, from_ms: u64, len_ms: u64) -> Answer<tauri::ipc::Response> {
     let l = state.library()?;
-    let len_ms = len_ms.min(60_000);
-    let mut pcm = l.audio.read(id, Track::Main, from_ms, len_ms)?;
-    let mic = l.audio.read(id, Track::Mic, from_ms, len_ms)?;
-    if mic.len() > pcm.len() {
-        pcm.resize(mic.len(), 0.0);
-    }
-    pcm.iter_mut().zip(&mic).for_each(|(a, b)| *a += b);
-    let bytes = (pcm.len() * 2) as u32;
-    let mut wav = Vec::with_capacity(44 + bytes as usize);
-    wav.extend(b"RIFF");
-    wav.extend((36 + bytes).to_le_bytes());
-    wav.extend(b"WAVEfmt \x10\0\0\0\x01\0\x01\0");
-    wav.extend((SAMPLE_RATE as u32).to_le_bytes());
-    wav.extend((SAMPLE_RATE as u32 * 2).to_le_bytes());
-    wav.extend(b"\x02\0\x10\0data");
-    wav.extend(bytes.to_le_bytes());
-    pcm.iter().for_each(|v| wav.extend(((v.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes()));
+    let len_ms = len_ms.min(60_000).min(listen::duration(&l, id)?.saturating_sub(from_ms));
+    let mut wav = listen::header(len_ms);
+    wav.extend(listen::samples(&l, id, from_ms, len_ms)?);
     Ok(tauri::ipc::Response::new(wav))
 }
 

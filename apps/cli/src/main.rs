@@ -58,7 +58,7 @@ fn transcribe() -> std::result::Result<(), Box<dyn std::error::Error>> {
         new: NewSession {
             title: title.clone(),
             source: "Archivo".into(),
-            mic: false,
+            ..NewSession::default()
         },
         quality,
         speakers: true,

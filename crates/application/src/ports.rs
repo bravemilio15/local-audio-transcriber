@@ -137,6 +137,8 @@ pub struct NewSession {
     pub title: String,
     pub source: String,
     pub mic: bool,
+    /// Ruta del audio o video original, para volver a verlo.
+    pub file: Option<String>,
 }
 
 pub trait TranscriptRepository: Send + Sync {
@@ -163,6 +165,9 @@ pub trait TranscriptRepository: Send + Sync {
     fn purge(&self, before: i64) -> Result<Vec<i64>>;
     /// Sesiones que quedaron a medias por un cierre inesperado.
     fn unfinished(&self) -> Result<Vec<SessionInfo>>;
+    /// Une una sesión con su audio o video original. El archivo no se copia.
+    fn set_file(&self, session: i64, path: &str) -> Result<()>;
+    fn file(&self, session: i64) -> Result<Option<String>>;
     fn forget_audio(&self, session: i64) -> Result<()>;
     /// Recuerda el logo de una app mientras haya algo suyo en el historial.
     fn set_logo(&self, source: &str, png: &[u8]) -> Result<()>;

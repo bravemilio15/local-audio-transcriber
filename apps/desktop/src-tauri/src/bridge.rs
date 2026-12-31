@@ -69,6 +69,7 @@ fn serve(app: &AppHandle, stream: Stream) {
                         mic: None,
                         title,
                         source: "la pestaña".into(),
+                        file: None,
                     },
                 ) {
                     Ok(()) => {

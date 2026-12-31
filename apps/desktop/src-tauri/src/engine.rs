@@ -74,9 +74,14 @@ impl TranscriptionEngine for SharedEngine {
 
 pub fn release_when_idle(app: tauri::AppHandle) {
     std::thread::spawn(move || {
+        let mut checked = Instant::now();
         loop {
             std::thread::sleep(Duration::from_secs(30));
             let state = app.state::<AppState>();
+            if checked.elapsed() > Duration::from_secs(3600) {
+                checked = Instant::now();
+                state.expire_audio();
+            }
             if !state.busy() && state.engine.used.lock().unwrap().elapsed() > IDLE {
                 state.engine.release();
             }

@@ -15,9 +15,9 @@ pub enum Theme {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Ball {
-    #[default]
     Always,
     Recording,
+    #[default]
     Off,
 }
 
@@ -34,7 +34,10 @@ pub struct Settings {
     pub mic: bool,
     pub mic_id: Option<String>,
     pub background: bool,
+    /// Apagada hasta que la persona la pida o acepte la sugerencia.
     pub ball: Ball,
+    /// Ya respondió a la sugerencia de usarla.
+    pub ball_offered: bool,
     /// No sale en capturas ni al compartir pantalla.
     pub ball_private: bool,
     pub autostart: bool,
@@ -51,13 +54,13 @@ impl Default for Settings {
             quality: Quality::Auto,
             speakers: true,
             sounds: true,
-            keep_audio: false,
+            keep_audio: true,
             audio_days: 30,
             mic: false,
             mic_id: None,
             background: true,
-            // En Linux las ventanas flotantes dependen de cada escritorio; falta adaptarla.
-            ball: if cfg!(windows) { Ball::Always } else { Ball::Off },
+            ball: Ball::Off,
+            ball_offered: false,
             ball_private: false,
             autostart: false,
             consent: false,

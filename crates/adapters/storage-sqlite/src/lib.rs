@@ -27,6 +27,7 @@ CREATE INDEX IF NOT EXISTS segments_by_time ON segments(session, start_ms);
 CREATE TABLE IF NOT EXISTS speakers(
   session INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, speaker INTEGER NOT NULL, name TEXT NOT NULL,
   PRIMARY KEY(session, speaker));
+CREATE TABLE IF NOT EXISTS files(session INTEGER PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE, path TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS logos(source TEXT PRIMARY KEY, png BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(text, content='segments', content_rowid='id', tokenize='unicode61 remove_diacritics 2');
@@ -143,12 +144,16 @@ fn query(text: &str) -> Option<String> {
 
 impl TranscriptRepository for SqliteRepository {
     fn create(&self, new: &NewSession) -> Result<i64> {
-        self.with(|db| {
+        self.transaction(|db| {
             db.execute(
                 "INSERT INTO sessions(title, source, created, state) VALUES(?,?,?,'recording')",
                 params![new.title, new.source, now()],
             )?;
-            Ok(db.last_insert_rowid())
+            let id = db.last_insert_rowid();
+            if let Some(path) = &new.file {
+                db.execute("INSERT INTO files VALUES(?,?)", params![id, path])?;
+            }
+            Ok(id)
         })
     }
 
@@ -331,6 +336,20 @@ impl TranscriptRepository for SqliteRepository {
         })
     }
 
+    fn set_file(&self, session: i64, path: &str) -> Result<()> {
+        self.with(|db| {
+            db.execute(
+                "INSERT INTO files VALUES(?,?) ON CONFLICT DO UPDATE SET path = excluded.path",
+                params![session, path],
+            )
+            .map(|_| ())
+        })
+    }
+
+    fn file(&self, session: i64) -> Result<Option<String>> {
+        self.with(|db| db.query_row("SELECT path FROM files WHERE session = ?", [session], |r| r.get(0)).optional())
+    }
+
     fn forget_audio(&self, session: i64) -> Result<()> {
         self.with(|db| db.execute("UPDATE sessions SET has_audio = 0 WHERE id = ?", [session]).map(|_| ()))
     }
@@ -399,7 +418,7 @@ mod tests {
             .create(&NewSession {
                 title: title.into(),
                 source: "Discord".into(),
-                mic: false,
+                ..NewSession::default()
             })
             .unwrap();
         r.append(id, Track::Main, &[seg(Track::Main, 0, Some(1), text)], 5000).unwrap();
@@ -465,6 +484,23 @@ mod tests {
         assert_eq!(r.purge(i64::MAX).unwrap(), [id]);
         r.restore(id).unwrap();
         assert!(r.list("corregido").unwrap().is_empty() && r.segments(id).unwrap().is_empty());
+    }
+
+    #[test]
+    fn recuerda_el_archivo_original_hasta_borrar_la_sesion() {
+        let (_d, r) = repo();
+        let id = r
+            .create(&NewSession {
+                file: Some("C:/Videos/clase.mp4".into()),
+                ..NewSession::default()
+            })
+            .unwrap();
+        assert_eq!(r.file(id).unwrap().as_deref(), Some("C:/Videos/clase.mp4"));
+        r.set_file(id, "D:/clase.mp4").unwrap();
+        assert_eq!(r.file(id).unwrap().as_deref(), Some("D:/clase.mp4"));
+        r.trash(id).unwrap();
+        r.purge(i64::MAX).unwrap();
+        assert_eq!(r.file(id).unwrap(), None);
     }
 
     #[test]

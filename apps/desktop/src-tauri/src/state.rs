@@ -80,9 +80,10 @@ impl AppState {
             audio: EncryptedAudioStore::new(self.dir.join("audio"), key)?,
         };
         if let Some(json) = library.repo.setting("settings")? {
-            *self.settings.write().unwrap() = serde_json::from_str(&json).unwrap_or_default();
+            *self.settings.write().unwrap() = read_settings(&json);
         }
-        clean(&library, self.settings().audio_days);
+        clean(&library);
+        expire(&library, self.settings().audio_days);
         *self.library.write().unwrap() = Some(Arc::new(library));
         Ok(())
     }
@@ -132,6 +133,13 @@ impl AppState {
         Ok(())
     }
 
+    /// Borra los audios vencidos aunque la app lleve días abierta.
+    pub fn expire_audio(&self) {
+        if let Ok(l) = self.library() {
+            expire(&l, self.settings().audio_days);
+        }
+    }
+
     pub fn busy(&self) -> bool {
         self.active.lock().unwrap().is_some()
     }
@@ -146,17 +154,29 @@ impl AppState {
     }
 }
 
-/// Borra lo que ya no debe estar: audios vencidos y transcripciones descartadas.
-fn clean(library: &Library, days: u32) {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs() as i64);
+fn read_settings(json: &str) -> Settings {
+    let mut settings: Settings = serde_json::from_str(json).unwrap_or_default();
+    // Hasta la 0.2 el audio no se guardaba de fábrica; desde la 0.3, sí.
+    if !json.contains("\"ballOffered\"") {
+        settings.keep_audio = true;
+    }
+    settings
+}
+
+/// Borra del todo las transcripciones descartadas.
+fn clean(library: &Library) {
     for id in library.repo.purge(i64::MAX).unwrap_or_default() {
         let _ = library.audio.delete(id);
     }
+}
+
+fn expire(library: &Library, days: u32) {
     if days == 0 {
         return;
     }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
     for s in library.repo.list("").unwrap_or_default() {
         // Lo que falló conserva su audio: es lo único que permite reintentar.
         if s.has_audio && s.state == domain::State::Done && s.created < now - days as i64 * 86_400 && library.audio.delete(s.id).is_ok() {
@@ -189,4 +209,17 @@ fn catalog() -> Box<dyn SourceCatalog> {
         }
     }
     Box::new(Pending)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn al_actualizar_se_empieza_a_guardar_el_audio_una_sola_vez() {
+        let old = read_settings(r#"{"keepAudio":false,"ball":"always"}"#);
+        assert!(old.keep_audio && old.ball == Ball::Always && !old.ball_offered);
+        let json = serde_json::to_string(&Settings { keep_audio: false, ..old }).unwrap();
+        assert!(!read_settings(&json).keep_audio, "después se respeta lo que elija");
+    }
 }

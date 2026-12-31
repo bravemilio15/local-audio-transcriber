@@ -27,6 +27,8 @@ pub struct Queue {
 pub struct Waiting {
     pub title: String,
     pub audio: Box<dyn AudioSource>,
+    /// De dónde salió, si es un archivo que se puede volver a abrir.
+    pub file: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -49,20 +51,22 @@ pub fn add_files(app: &AppHandle, paths: Vec<PathBuf>) {
     let opened = paths.into_iter().map(|p| {
         let name = p.file_name().unwrap_or(p.as_os_str()).to_string_lossy().into_owned();
         let audio = media_files::FileSource::open(&p);
-        (name, audio)
+        let file = std::path::absolute(&p).unwrap_or(p).to_string_lossy().into_owned();
+        (name, Some(file), audio)
     });
     add(app, opened);
 }
 
-pub fn add(app: &AppHandle, audios: impl IntoIterator<Item = (String, Result<media_files::FileSource>)>) {
+pub fn add(app: &AppHandle, audios: impl IntoIterator<Item = (String, Option<String>, Result<media_files::FileSource>)>) {
     let state = app.state::<AppState>();
-    for (name, audio) in audios {
+    for (name, file, audio) in audios {
         // Uno que no se puede leer no detiene a los demás.
         let mut queue = state.queue.lock().unwrap();
         match audio {
             Ok(audio) => queue.waiting.push_back(Waiting {
                 title: title_from_file(&name),
                 audio: Box::new(audio),
+                file,
             }),
             Err(e) => queue.problem = Some(format!("{name}: {e}")),
         }

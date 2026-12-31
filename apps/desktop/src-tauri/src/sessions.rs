@@ -49,6 +49,7 @@ pub enum Job {
         mic: Option<Box<dyn AudioSource>>,
         title: String,
         source: String,
+        file: Option<String>,
     },
     Resume(SessionInfo),
     /// El primero de los audios en espera.
@@ -60,7 +61,7 @@ pub fn start(app: &AppHandle, job: Job) -> Result<()> {
     let library = state.library()?;
     let settings = state.settings();
     let controls = Arc::new(Controls::default());
-    let (job, title, source, mic) = {
+    let (job, title, source, mic, file) = {
         let mut active = state.active.lock().unwrap();
         if active.is_some() {
             return Err(Error::Other("Ya hay una transcripción en curso.".into()));
@@ -73,14 +74,21 @@ pub fn start(app: &AppHandle, job: Job) -> Result<()> {
                     mic: None,
                     title: w.title,
                     source: "Archivo".into(),
+                    file: w.file,
                 },
                 None => return Ok(()),
             },
             job => job,
         };
-        let (title, source, mic, live) = match &job {
-            Job::New { main, mic, title, source } => (title.clone(), source.clone(), mic.is_some(), main.live()),
-            Job::Resume(s) => (s.title.clone(), s.source.clone(), false, false),
+        let (title, source, mic, live, file) = match &job {
+            Job::New {
+                main,
+                mic,
+                title,
+                source,
+                file,
+            } => (title.clone(), source.clone(), mic.is_some(), main.live(), file.clone()),
+            Job::Resume(s) => (s.title.clone(), s.source.clone(), false, false, None),
             Job::Next => unreachable!("se cambió arriba"),
         };
         *active = Some(Active {
@@ -91,11 +99,11 @@ pub fn start(app: &AppHandle, job: Job) -> Result<()> {
             live,
             session: None,
         });
-        (job, title, source, mic)
+        (job, title, source, mic, file)
     };
     let _ = app.emit_to(crate::ball::BALL, "opening", ());
     let options = RunOptions {
-        new: NewSession { title, source, mic },
+        new: NewSession { title, source, mic, file },
         quality: settings.quality,
         speakers: settings.speakers,
         sounds: settings.sounds,

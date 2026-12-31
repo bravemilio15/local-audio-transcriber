@@ -87,6 +87,12 @@ impl TranscriptRepository for Repo {
     fn unfinished(&self) -> Result<Vec<SessionInfo>> {
         unimplemented!()
     }
+    fn set_file(&self, _: i64, _: &str) -> Result<()> {
+        unimplemented!()
+    }
+    fn file(&self, _: i64) -> Result<Option<String>> {
+        unimplemented!()
+    }
     fn forget_audio(&self, _: i64) -> Result<()> {
         unimplemented!()
     }

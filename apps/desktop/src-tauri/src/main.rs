@@ -5,6 +5,7 @@ mod ball;
 mod bridge;
 mod commands;
 mod engine;
+mod listen;
 mod queue;
 mod sessions;
 mod state;
@@ -73,6 +74,7 @@ fn main() {
             }
             Ok(())
         })
+        .register_asynchronous_uri_scheme_protocol(listen::SCHEME, listen::answer)
         .invoke_handler(commands::all())
         .build(tauri::generate_context!())
         .expect("no se pudo iniciar la app");
