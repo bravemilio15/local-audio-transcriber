@@ -10,7 +10,7 @@ use std::{
 
 use application::{AppInfo, AudioSource, Block, Error, MicInfo, Result, SourceCatalog};
 use domain::{Decimator, SAMPLE_RATE};
-use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
+use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 use wasapi::{AudioClient, DeviceEnumerator, Direction, SampleType, StreamMode, WaveFormat};
 
 /// Un programa que sonó hace poco se muestra como "suena ahora", aunque esté en una pausa.
@@ -48,20 +48,47 @@ impl Default for WindowsCatalog {
 /// WhatsApp, Teams y otras muestran su interfaz con un trozo de Edge, y el sonido sale de ahí.
 const WEBVIEW: &str = "msedgewebview2.exe";
 
+/// Volumen a partir del cual se considera que un programa suena.
+const AUDIBLE: f32 = 0.001;
+
+fn refresh(system: &mut System) {
+    // La línea de comandos dice de qué app es cada trozo de Edge; se lee una vez por proceso.
+    let what = ProcessRefreshKind::nothing().with_cmd(UpdateKind::OnlyIfNotSet);
+    system.refresh_processes_specifics(ProcessesToUpdate::All, true, what);
+}
+
 fn name_of(system: &System, pid: Pid) -> Option<String> {
     Some(system.process(pid)?.name().to_string_lossy().into_owned())
+}
+
+fn parent_of(system: &System, pid: Pid) -> Option<Pid> {
+    let child = system.process(pid)?;
+    let parent = child.parent()?;
+    // Windows reutiliza los números: un "padre" más joven que su hijo es otro programa.
+    (system.process(parent)?.start_time() <= child.start_time()).then_some(parent)
+}
+
+fn descends(system: &System, mut pid: Pid, root: Pid) -> bool {
+    for _ in 0..32 {
+        if pid == root {
+            return true;
+        }
+        match parent_of(system, pid) {
+            Some(p) => pid = p,
+            None => break,
+        }
+    }
+    false
 }
 
 /// Proceso principal: sube por los padres mientras sean el mismo programa.
 ///
 /// Discord y los navegadores suenan desde un proceso hijo; al capturar el principal
 /// se incluyen todos.
-fn root(system: &System, mut pid: Pid) -> Option<(Pid, String)> {
+fn root(system: &System, start: Pid) -> Option<(Pid, String)> {
+    let mut pid = start;
     let mut name = name_of(system, pid)?;
-    for _ in 0..16 {
-        let Some(parent) = system.process(pid).and_then(|p| p.parent()) else {
-            break;
-        };
+    while let Some(parent) = parent_of(system, pid) {
         match name_of(system, parent) {
             Some(p) if p == name => pid = parent,
             // El dueño del trozo de Edge es la app de verdad.
@@ -72,32 +99,51 @@ fn root(system: &System, mut pid: Pid) -> Option<(Pid, String)> {
             _ => break,
         }
     }
+    if name.eq_ignore_ascii_case(WEBVIEW) {
+        // Sin un padre a la vista, el propio Edge dice para quién trabaja.
+        let owner = system
+            .process(start)?
+            .cmd()
+            .iter()
+            .find_map(|a| a.to_str()?.strip_prefix("--webview-exe-name=").map(str::to_owned))?;
+        let main = system.processes().iter().find(|(_, p)| p.name().to_string_lossy().eq_ignore_ascii_case(&owner));
+        return match main {
+            Some((main, _)) => root(system, *main),
+            None => Some((pid, owner)),
+        };
+    }
     Some((pid, name))
+}
+
+/// Volumen de cada proceso que tiene abierta una salida de sonido.
+fn levels() -> Result<HashMap<u32, f32>> {
+    com();
+    let mut levels: HashMap<u32, f32> = HashMap::new();
+    let devices = DeviceEnumerator::new().map_err(fail)?;
+    for device in (&devices.get_device_collection(Direction::Render).map_err(fail)?).into_iter().flatten() {
+        let Ok(manager) = device.get_iaudiosessionmanager() else {
+            continue;
+        };
+        let Ok(sessions) = manager.get_audiosessionenumerator() else {
+            continue;
+        };
+        for session in (&sessions).into_iter().flatten() {
+            let Ok(pid) = session.get_process_id() else {
+                continue;
+            };
+            let peak = session.get_audiometerinformation().and_then(|m| m.get_peak_value()).unwrap_or(0.0);
+            let level = levels.entry(pid).or_default();
+            *level = level.max(peak);
+        }
+    }
+    Ok(levels)
 }
 
 impl SourceCatalog for WindowsCatalog {
     fn apps(&self) -> Result<Vec<AppInfo>> {
-        com();
-        let mut levels: HashMap<u32, f32> = HashMap::new();
-        let devices = DeviceEnumerator::new().map_err(fail)?;
-        for device in (&devices.get_device_collection(Direction::Render).map_err(fail)?).into_iter().flatten() {
-            let Ok(manager) = device.get_iaudiosessionmanager() else {
-                continue;
-            };
-            let Ok(sessions) = manager.get_audiosessionenumerator() else {
-                continue;
-            };
-            for session in (&sessions).into_iter().flatten() {
-                let Ok(pid) = session.get_process_id() else {
-                    continue;
-                };
-                let peak = session.get_audiometerinformation().and_then(|m| m.get_peak_value()).unwrap_or(0.0);
-                let level = levels.entry(pid).or_default();
-                *level = level.max(peak);
-            }
-        }
+        let levels = levels()?;
         let mut system = self.system.lock().unwrap();
-        system.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
+        refresh(&mut system);
         let mut heard = self.heard.lock().unwrap();
         let mut found: HashMap<String, (u32, f32)> = HashMap::new();
         let own = std::process::id();
@@ -108,7 +154,7 @@ impl SourceCatalog for WindowsCatalog {
             if pid == 0 || main.as_u32() == own {
                 continue;
             }
-            if level > 0.001 {
+            if level > AUDIBLE {
                 heard.insert(name.clone(), Instant::now());
             }
             let entry = found.entry(name).or_insert((main.as_u32(), level));
@@ -162,14 +208,12 @@ impl SourceCatalog for WindowsCatalog {
     }
 
     fn open_app(&self, app: &AppInfo) -> Result<Box<dyn AudioSource>> {
-        let pid = app.id;
-        // Con el formato más común de Windows; el paso a 16 kHz lo hace la app.
-        Stream::open(48_000, 2, Some(pid), move || AudioClient::new_application_loopback_client(pid, true).join())
+        Ok(Box::new(AppSource::open(app)?))
     }
 
     fn open_microphone(&self, id: Option<&str>) -> Result<Box<dyn AudioSource>> {
         let id = id.map(str::to_owned);
-        Stream::open(SAMPLE_RATE, 1, None, move || {
+        let stream = Stream::open(SAMPLE_RATE, 1, move || {
             let devices = DeviceEnumerator::new()?;
             // Si el elegido ya no está, sigue con el predeterminado.
             let chosen = id.and_then(|id| devices.get_device(&id).ok());
@@ -177,7 +221,159 @@ impl SourceCatalog for WindowsCatalog {
                 Some(d) => d.get_iaudioclient(),
                 None => devices.get_default_device(Direction::Capture)?.get_iaudioclient(),
             }
+        })?;
+        Ok(Box::new(stream))
+    }
+}
+
+/// Lo que se sabe de la app elegida, actualizado aparte para no frenar la captura.
+#[derive(Default)]
+struct Watch {
+    closed: bool,
+    /// Proceso de la app que más suena ahora, y si depende del principal.
+    loud: Option<(u32, bool)>,
+    since: Option<Instant>,
+}
+
+/// Escucha una app, aunque el sonido salga de otro proceso suyo.
+///
+/// Windows entrega silencio, sin ningún error, si el proceso elegido no es el que suena. Por
+/// eso se compara lo que llega con el medidor de volumen: si la app suena y no llega nada, se
+/// pasa al proceso que de verdad está sonando.
+struct AppSource {
+    main: u32,
+    target: u32,
+    stream: Stream,
+    watch: Arc<Mutex<Watch>>,
+    stop: Arc<AtomicBool>,
+    heard: Instant,
+    switched: Instant,
+}
+
+/// Tiempo con la app sonando y sin recibir nada antes de cambiar de proceso.
+const DEAF: Duration = Duration::from_millis(600);
+
+fn listen(pid: u32) -> Result<Stream> {
+    // Con el formato más común de Windows; el paso a 16 kHz lo hace la app.
+    Stream::open(48_000, 2, move || AudioClient::new_application_loopback_client(pid, true).join())
+}
+
+/// Proceso de la app que más suena, o el que tiene la salida abierta aunque calle.
+fn loudest(system: &System, name: &str, main: u32) -> Option<(u32, bool, f32)> {
+    levels()
+        .ok()?
+        .into_iter()
+        .filter(|(pid, _)| root(system, Pid::from_u32(*pid)).is_some_and(|r| r.1 == name))
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(pid, level)| (pid, descends(system, Pid::from_u32(pid), Pid::from_u32(main)), level))
+}
+
+impl AppSource {
+    fn open(app: &AppInfo) -> Result<Self> {
+        let mut system = System::new();
+        refresh(&mut system);
+        let main = app.id;
+        // Si ya se sabe que el sonido no depende del principal, se va directo a su origen.
+        let target = match loudest(&system, &app.process, main) {
+            Some((pid, false, _)) => pid,
+            _ => main,
+        };
+        let stream = listen(target)?;
+        let (watch, stop) = (Arc::new(Mutex::new(Watch::default())), Arc::new(AtomicBool::new(false)));
+        let (shared, flag, name) = (watch.clone(), stop.clone(), app.process.clone());
+        std::thread::spawn(move || {
+            let mut refreshed = Instant::now();
+            while !flag.load(Relaxed) {
+                if refreshed.elapsed() > Duration::from_secs(1) {
+                    refresh(&mut system);
+                    refreshed = Instant::now();
+                }
+                let closed = system.process(Pid::from_u32(main)).is_none();
+                let loud = loudest(&system, &name, main).filter(|l| l.2 > AUDIBLE).map(|l| (l.0, l.1));
+                let mut w = shared.lock().unwrap();
+                w.closed = closed;
+                if let Some(loud) = loud {
+                    if w.loud.map(|l| l.0) != Some(loud.0) || w.since.is_none() {
+                        w.since = Some(Instant::now());
+                    }
+                    w.loud = Some(loud);
+                } else {
+                    w.since = None;
+                }
+                drop(w);
+                std::thread::sleep(Duration::from_millis(150));
+            }
+        });
+        let now = Instant::now();
+        Ok(Self {
+            main,
+            target,
+            stream,
+            watch,
+            stop,
+            heard: now,
+            switched: now,
         })
+    }
+
+    /// Cambia de proceso si la app suena y aquí no llega nada.
+    fn follow(&mut self) {
+        let (loud, since) = {
+            let w = self.watch.lock().unwrap();
+            (w.loud, w.since)
+        };
+        let (Some((pid, covered)), Some(since)) = (loud, since) else {
+            return;
+        };
+        let missed = since.elapsed().min(self.heard.elapsed());
+        // Si no depende del principal, no hay duda: no hace falta esperar tanto.
+        let patience = if !covered && self.target != pid { DEAF / 4 } else { DEAF };
+        if missed < patience || self.switched.elapsed() < patience * 2 {
+            return;
+        }
+        self.switched = Instant::now();
+        let next = if self.target == pid { self.main } else { pid };
+        if next != self.target
+            && let Ok(stream) = listen(next)
+        {
+            self.stream = stream;
+            self.target = next;
+        }
+    }
+}
+
+impl AudioSource for AppSource {
+    fn next(&mut self) -> Result<Block> {
+        // Si la app se cerró, la sesión termina sola.
+        if self.watch.lock().unwrap().closed {
+            return Ok(Block::End);
+        }
+        self.follow();
+        match self.stream.next() {
+            Ok(Block::Audio(pcm)) => {
+                if pcm.iter().any(|v| v.abs() > 0.0005) {
+                    self.heard = Instant::now();
+                }
+                Ok(Block::Audio(pcm))
+            }
+            // El proceso que sonaba terminó, pero la app sigue: se vuelve al principal.
+            Ok(Block::End) | Err(_) if self.target != self.main => {
+                self.stream = listen(self.main)?;
+                self.target = self.main;
+                Ok(Block::Idle)
+            }
+            other => other,
+        }
+    }
+
+    fn live(&self) -> bool {
+        true
+    }
+}
+
+impl Drop for AppSource {
+    fn drop(&mut self) {
+        self.stop.store(true, Relaxed);
     }
 }
 
@@ -186,16 +382,10 @@ struct Stream {
     audio: Receiver<Result<Vec<f32>>>,
     stop: Arc<AtomicBool>,
     decimate: Option<Decimator>,
-    process: Option<(Pid, System, Instant)>,
 }
 
 impl Stream {
-    fn open(
-        rate: usize,
-        channels: usize,
-        pid: Option<u32>,
-        client: impl FnOnce() -> std::result::Result<AudioClient, wasapi::WasapiError> + Send + 'static,
-    ) -> Result<Box<dyn AudioSource>> {
+    fn open(rate: usize, channels: usize, client: impl FnOnce() -> std::result::Result<AudioClient, wasapi::WasapiError> + Send + 'static) -> Result<Self> {
         // Unos 30 segundos de margen.
         let (send, audio) = sync_channel(3000);
         let (ready, opened) = sync_channel(1);
@@ -213,12 +403,11 @@ impl Stream {
         opened
             .recv_timeout(Duration::from_secs(8))
             .map_err(|_| Error::Audio("Windows no respondió al pedir el audio".into()))??;
-        Ok(Box::new(Self {
+        Ok(Self {
             audio,
             stop,
             decimate: (rate != SAMPLE_RATE).then(Decimator::default),
-            process: pid.map(|p| (Pid::from_u32(p), System::new(), Instant::now())),
-        }))
+        })
     }
 }
 
@@ -270,18 +459,7 @@ impl AudioSource for Stream {
         let mut pcm = match self.audio.recv_timeout(Duration::from_millis(20)) {
             Ok(pcm) => pcm?,
             Err(RecvTimeoutError::Disconnected) => return Ok(Block::End),
-            Err(RecvTimeoutError::Timeout) => {
-                // Si la app se cerró, la sesión termina sola.
-                if let Some((pid, system, checked)) = &mut self.process
-                    && checked.elapsed() > Duration::from_secs(2)
-                {
-                    *checked = Instant::now();
-                    if system.refresh_processes_specifics(ProcessesToUpdate::Some(&[*pid]), true, ProcessRefreshKind::nothing()) == 0 {
-                        return Ok(Block::End);
-                    }
-                }
-                return Ok(Block::Idle);
-            }
+            Err(RecvTimeoutError::Timeout) => return Ok(Block::Idle),
         };
         while let Ok(more) = self.audio.try_recv() {
             pcm.extend(more?);
@@ -316,7 +494,7 @@ mod tests {
     #[test]
     fn encuentra_el_proceso_principal() {
         let mut s = System::new();
-        s.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
+        refresh(&mut s);
         assert!(root(&s, Pid::from_u32(std::process::id())).is_some());
     }
 
@@ -336,5 +514,81 @@ mod tests {
         };
         let mut source = WindowsCatalog::default().open_app(&me).unwrap();
         assert!(matches!(source.next().unwrap(), Block::Idle | Block::Audio(_)));
+    }
+
+    fn collect(source: &mut dyn AudioSource, seconds: u64) -> Vec<f32> {
+        let (started, mut out) = (Instant::now(), vec![]);
+        while started.elapsed() < Duration::from_secs(seconds) {
+            if let Block::Audio(pcm) = source.next().unwrap() {
+                out.extend(pcm);
+            }
+        }
+        out
+    }
+
+    /// Cuánto suena un tono, de 0 a 1.
+    fn tone(pcm: &[f32], hz: f32) -> f32 {
+        let window = &pcm[..pcm.len() / 1600 * 1600];
+        let best = window.chunks(1600).map(|c| {
+            let (mut a, mut b) = (0.0, 0.0);
+            for (i, v) in c.iter().enumerate() {
+                let x = std::f32::consts::TAU * hz * i as f32 / SAMPLE_RATE as f32;
+                a += v * x.cos();
+                b += v * x.sin();
+            }
+            (a * a + b * b).sqrt() * 2.0 / 1600.0
+        });
+        best.fold(0.0, f32::max)
+    }
+
+    /// Necesita sonido y dos programas en marcha: los prepara `tests/e2e/sound.py`.
+    ///
+    /// Uno suena a 440 Hz desde un trozo de Edge, como WhatsApp, 4 s de cada 8. El otro, a 1000 Hz.
+    #[test]
+    #[ignore]
+    fn escucha_solo_la_app_elegida() {
+        let process = std::env::var("SOUND_APP").unwrap();
+        let catalog = WindowsCatalog::default();
+        let started = Instant::now();
+        let app = loop {
+            let apps = catalog.apps().unwrap();
+            if let Some(a) = apps.iter().find(|a| a.process.eq_ignore_ascii_case(&process) && a.playing) {
+                println!("{apps:#?}");
+                break a.clone();
+            }
+            assert!(started.elapsed() < Duration::from_secs(40), "no aparece {process}: {apps:#?}");
+            std::thread::sleep(Duration::from_millis(300));
+        };
+        let mut system = System::new();
+        refresh(&mut system);
+        for (pid, level) in levels().unwrap() {
+            let pid = Pid::from_u32(pid);
+            println!(
+                "suena {pid} {level:.3} dueño {:?} depende {}",
+                root(&system, pid),
+                descends(&system, pid, Pid::from_u32(app.id))
+            );
+        }
+
+        // Solo el proceso principal, sin seguir al que suena.
+        let direct = collect(&mut listen(app.id).unwrap(), 9);
+        println!("principal: 440 Hz {:.3}, 1000 Hz {:.3}", tone(&direct, 440.0), tone(&direct, 1000.0));
+
+        // Se empieza en silencio, como quien elige WhatsApp y después reproduce el audio.
+        while !collect(&mut listen(app.id).unwrap(), 1).iter().all(|v| v.abs() < 0.0005) {}
+        let mut source = catalog.open_app(&app).unwrap();
+        let pcm = collect(source.as_mut(), 12);
+        let (wanted, other) = (tone(&pcm, 440.0), tone(&pcm, 1000.0));
+        println!("siguiendo a la app: 440 Hz {wanted:.3}, 1000 Hz {other:.3}");
+        assert!(wanted > 0.02, "no se oyó la app");
+        assert!(other < 0.002, "se coló el otro programa");
+
+        // Aunque se apunte a un proceso equivocado de la misma app, se corrige solo.
+        let mut source = AppSource::open(&app).unwrap();
+        source.stream = listen(std::process::id()).unwrap();
+        source.target = std::process::id();
+        let pcm = collect(&mut source, 12);
+        println!("tras corregirse: 440 Hz {:.3}", tone(&pcm, 440.0));
+        assert!(tone(&pcm, 440.0) > 0.02, "no se corrigió");
     }
 }

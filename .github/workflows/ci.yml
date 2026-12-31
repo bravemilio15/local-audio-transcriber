@@ -59,6 +59,23 @@ jobs:
             salida.srt
             varias.txt
 
+  sonido:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-directories: C:\t
+          cache-on-failure: true
+      - name: Tarjeta de sonido virtual
+        uses: LABSN/sound-ci-helpers@55846af113d30a2e6aa99be178b41a59ea92c759
+      - name: Escuchar una sola app
+        run: |
+          pip install --quiet pywebview pywinauto
+          $env:PYTHONUTF8 = 1
+          python tests/e2e/sound.py
+
   interfaz:
     runs-on: ubuntu-latest
     defaults:
