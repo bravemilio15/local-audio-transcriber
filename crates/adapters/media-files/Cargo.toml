@@ -1,0 +1,12 @@
+[package]
+name = "media-files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+application.workspace = true
+domain.workspace = true
+rubato = "5.2"
+symphonia = { version = "0.6.1", features = ["all"] }
+symphonia-adapter-libopus = "0.3"

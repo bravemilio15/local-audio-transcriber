@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main, app]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Rutas cortas: Windows falla con las muy largas.
+  CARGO_TARGET_DIR: C:\t
+  CARGO_TERM_COLOR: never
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-directories: C:\t
+      - name: Pruebas
+        run: cargo test --locked
+      - name: Motor y linea de comandos
+        run: cargo build --locked --release -p engine -p transcriber-cli
+      - uses: actions/cache@v4
+        with:
+          path: modelos
+          key: modelos-ligeros-1
+      - name: Transcribir una nota de voz real de principio a fin
+        shell: bash
+        run: |
+          curl -sSLo es.wav https://raw.githubusercontent.com/handy-computer/transcribe.cpp/fcdf11c/samples/fleurs-es.wav
+          curl -sSLo dos.wav https://raw.githubusercontent.com/handy-computer/transcribe.cpp/fcdf11c/samples/nemotron3-diar-8spk-mix.wav
+          C:/t/release/transcriber-cli.exe es.wav --ligero --modelos modelos --srt | tee salida.srt
+          C:/t/release/transcriber-cli.exe dos.wav --ligero --modelos modelos | tee varias.txt
+          grep -q -- "-->" salida.srt
+          grep -q "Persona 5" varias.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultados
+          path: |
+            salida.srt
+            varias.txt

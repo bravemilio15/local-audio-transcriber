@@ -1,0 +1,15 @@
+[package]
+name = "transcriber-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+application.workspace = true
+audio-store.workspace = true
+domain.workspace = true
+engine-client.workspace = true
+media-files.workspace = true
+model-store.workspace = true
+storage-sqlite.workspace = true
+tempfile.workspace = true

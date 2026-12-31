@@ -1,0 +1,10 @@
+[package]
+name = "engine-client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+application.workspace = true
+domain.workspace = true
+protocol.workspace = true

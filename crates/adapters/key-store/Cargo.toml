@@ -1,0 +1,12 @@
+[package]
+name = "key-store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+application.workspace = true
+domain.workspace = true
+getrandom = "0.3"
+keyring = { version = "3", features = ["windows-native", "sync-secret-service", "crypto-rust"] }
+sha2 = "0.11"

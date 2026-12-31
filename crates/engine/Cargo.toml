@@ -1,0 +1,20 @@
+[package]
+name = "engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "transcriber-engine"
+path = "src/main.rs"
+
+[features]
+# Un solo ejecutable, sin GPU: para desarrollar y probar.
+default = []
+# Lo que se instala: Vulkan y varias versiones para CPU, elegidas al arrancar.
+gpu = ["transcribe-cpp/vulkan", "transcribe-cpp/dynamic-backends"]
+
+[dependencies]
+protocol.workspace = true
+transcribe-cpp = { version = "=0.6.0", default-features = false }
+sherpa-onnx = { version = "=2.0.4", default-features = false, features = ["shared"] }

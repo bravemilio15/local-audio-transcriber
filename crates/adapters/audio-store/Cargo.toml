@@ -1,0 +1,18 @@
+[package]
+name = "audio-store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+application.workspace = true
+domain.workspace = true
+chacha20poly1305 = "0.11"
+fs4 = "0.13"
+hkdf = "0.13"
+opusic-c = "1.6"
+getrandom = "0.3"
+sha2 = "0.11"
+
+[dev-dependencies]
+tempfile.workspace = true
