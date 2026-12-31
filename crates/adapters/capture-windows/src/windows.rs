@@ -45,18 +45,30 @@ impl Default for WindowsCatalog {
     }
 }
 
+/// WhatsApp, Teams y otras muestran su interfaz con un trozo de Edge, y el sonido sale de ahí.
+const WEBVIEW: &str = "msedgewebview2.exe";
+
+fn name_of(system: &System, pid: Pid) -> Option<String> {
+    Some(system.process(pid)?.name().to_string_lossy().into_owned())
+}
+
 /// Proceso principal: sube por los padres mientras sean el mismo programa.
 ///
 /// Discord y los navegadores suenan desde un proceso hijo; al capturar el principal
 /// se incluyen todos.
 fn root(system: &System, mut pid: Pid) -> Option<(Pid, String)> {
-    let name = system.process(pid)?.name().to_string_lossy().into_owned();
+    let mut name = name_of(system, pid)?;
     for _ in 0..16 {
         let Some(parent) = system.process(pid).and_then(|p| p.parent()) else {
             break;
         };
-        match system.process(parent) {
-            Some(p) if p.name().to_string_lossy() == name => pid = parent,
+        match name_of(system, parent) {
+            Some(p) if p == name => pid = parent,
+            // El dueño del trozo de Edge es la app de verdad.
+            Some(p) if name.eq_ignore_ascii_case(WEBVIEW) => {
+                pid = parent;
+                name = p;
+            }
             _ => break,
         }
     }
@@ -90,18 +102,30 @@ impl SourceCatalog for WindowsCatalog {
         let mut found: HashMap<String, (u32, f32)> = HashMap::new();
         let own = std::process::id();
         for (pid, level) in levels {
-            if pid == 0 || pid == own {
-                continue;
-            }
             let Some((main, name)) = root(&system, Pid::from_u32(pid)) else {
                 continue;
             };
+            if pid == 0 || main.as_u32() == own {
+                continue;
+            }
             if level > 0.001 {
                 heard.insert(name.clone(), Instant::now());
             }
             let entry = found.entry(name).or_insert((main.as_u32(), level));
             if level > entry.1 {
                 *entry = (main.as_u32(), level);
+            }
+        }
+        // Windows no sabe que una app puede sonar hasta que suena. Las de llamadas y mensajes
+        // se muestran con solo estar abiertas, para elegirlas antes de que alguien hable.
+        for pid in system.processes().keys() {
+            let Some(name) = name_of(&system, *pid).filter(|n| super::is_chat(n)) else {
+                continue;
+            };
+            if !found.contains_key(&name)
+                && let Some((main, name)) = root(&system, *pid)
+            {
+                found.insert(name, (main.as_u32(), 0.0));
             }
         }
         let mut apps: Vec<AppInfo> = found
@@ -113,7 +137,7 @@ impl SourceCatalog for WindowsCatalog {
                 process,
             })
             .collect();
-        apps.sort_by_key(|a| (!a.playing, a.name.to_lowercase()));
+        apps.sort_by_key(|a| (!a.playing, !super::is_chat(&a.process), a.name.to_lowercase()));
         Ok(apps)
     }
 

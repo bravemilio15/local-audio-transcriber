@@ -26,7 +26,7 @@
   let unfinished = $derived(app.boot?.unfinished[0]);
 
   // Primero lo que suena; una app elegida no desaparece de la lista aunque calle.
-  const shown = $derived(apps.filter((a, i) => i < 5 || a.process === chosen));
+  const shown = $derived(apps.filter((a, i) => i < 6 || a.process === chosen));
   const selected = $derived(apps.find((a) => a.process === chosen));
   const browser = $derived(apps.find((a) => BROWSERS.includes(a.process.toLowerCase())));
   const withMic = $derived(!!selected);
@@ -107,7 +107,7 @@
     {#each shown as a (a.process)}
       <button type="button" role="radio" class={['e d2 source', chosen === a.process && 'on']} aria-checked={chosen === a.process} onclick={() => pick(a.process)}>
         <Icon name={icon(a)} size={24} />
-        <span class="grow"><b>{a.name}</b><small>{icon(a) === 'browser' ? 'Todo lo que suena en el navegador' : 'Aplicación'}</small></span>
+        <span class="grow"><b>{a.name}</b><small>{icon(a) === 'browser' ? 'Todo lo que suena en el navegador' : icon(a) === 'headset' && !a.playing ? 'Abierta, sin sonido por ahora' : 'Aplicación'}</small></span>
         {#if a.playing}<small>Suena ahora</small>{/if}
       </button>
     {/each}
