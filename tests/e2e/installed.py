@@ -235,6 +235,8 @@ def floating(shots, sound, log):
         mouse.move(before)
         time.sleep(1)
         start = ball()
+        mouse.move(start)
+        time.sleep(0.5)  # como la mano: el clic llega cuando la bolita ya notó el cursor
         mouse.press(coords=start)
         for i in range(1, 31):
             mouse.move((start[0] - i * 12, start[1] - i * 6))
