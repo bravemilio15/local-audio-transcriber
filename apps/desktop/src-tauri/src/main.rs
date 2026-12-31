@@ -21,6 +21,9 @@ use crate::state::AppState;
 pub const BACKGROUND: &str = "--segundo-plano";
 
 pub fn show_window(app: &tauri::AppHandle) {
+    if ball::back(app) {
+        tray::update(app);
+    }
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();

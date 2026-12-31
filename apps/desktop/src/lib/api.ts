@@ -115,7 +115,7 @@ export interface Download {
 
 /** Lo que el panel de la bolita debe mostrar. */
 export interface View {
-  mode: 'choose' | 'session' | 'saved' | 'error';
+  mode: 'menu' | 'choose' | 'session' | 'saved' | 'error';
   session: number | null;
   detail: string;
 }
@@ -135,6 +135,9 @@ export const api = {
   ballIdle: (idle: boolean) => invoke<void>('ball_idle', { idle }),
   ballGrab: (x: number, y: number) => invoke<void>('ball_grab', { x, y }),
   ballDrop: () => invoke<void>('ball_drop'),
+  ballFree: () => invoke<void>('ball_free'),
+  ballStick: () => invoke<void>('ball_stick'),
+  ballHide: () => invoke<void>('ball_hide'),
   ballClick: (view: View) => invoke<void>('ball_click', { view }),
   panelView: () => invoke<View>('panel_view'),
   panelHeight: (height: number) => invoke<void>('panel_height', { height }),

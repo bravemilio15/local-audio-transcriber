@@ -71,7 +71,7 @@ const answers: Record<string, (a: Record<string, unknown>) => unknown> = {
   app_logo: () => null,
   logos: () => ({}),
   take_goto: () => null,
-  ball_ready: () => void emit('look', { hover: query.has('encima'), held: false, hidden: false, left: false }),
+  ball_ready: () => void emit('look', { hover: query.has('encima'), held: false, hidden: false, stuck: false }),
   panel_view: () => ({ mode: query.get('modo') ?? 'choose', session: 1, detail: query.get('modo') === 'error' ? 'El motor se cerró varias veces.' : '12 minutos, 2 personas' }),
   add_files: () => void setTimeout(live, 50),
   paste: () => 0,

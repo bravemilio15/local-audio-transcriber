@@ -75,6 +75,13 @@
     if (open && view?.mode === 'session' && (!a || app.screen === 'processing')) void api.panelClose();
   });
 
+  const actions = $derived([
+    { name: 'Abrir la ventana', note: '', icon: 'M13.5 5H19v5.5M19 5l-7.5 7.5M10 6H6.5A1.5 1.5 0 0 0 5 7.5v10A1.5 1.5 0 0 0 6.5 19h10a1.5 1.5 0 0 0 1.5-1.5V14', run: () => api.showMain() },
+    { name: 'Minimizar', note: 'Se pega al borde y se aclara', icon: 'M19 4.5v15M5 12h9M10.5 8.5L14 12l-3.5 3.5', run: () => api.ballStick() },
+    { name: 'Ocultar por ahora', note: 'Vuelve al abrir la app otra vez', icon: 'M4 12s3-5.5 8-5.5S20 12 20 12s-3 5.5-8 5.5S4 12 4 12ZM5 5l14 14', run: () => api.ballHide() },
+    { name: 'Apagar la bolita', note: a ? 'La grabación sigue en la app' : 'Se vuelve a activar en Ajustes', icon: 'M12 4v8M7.5 7a7 7 0 1 0 9 0', run: () => app.save({ ball: 'off', ballOffered: true }) },
+  ]);
+
   function pick(key: string) {
     chosen = key;
     // El modelo empieza a cargarse ya, para que el texto salga antes.
@@ -133,6 +140,10 @@
           <button type="button" class="pri grow" onclick={() => control('stop')}>Terminar</button>
         </div>
         <button type="button" class="link" onclick={() => api.showMain()}>Abrir la ventana</button>
+      {:else if view?.mode === 'menu'}
+        {#each actions as x (x.name)}
+          <button type="button" class="action" onclick={x.run}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={x.icon} /></svg><span class="grow">{x.name}{#if x.note}<small>{x.note}</small>{/if}</span></button>
+        {/each}
       {:else if view?.mode === 'saved'}
         <div class="row"><div class="info grow"><b>Guardado</b><small>{view.detail}</small></div><button type="button" class="pri" onclick={() => api.showMain(view!.session)}>Leer</button></div>
       {:else if view?.mode === 'error'}
@@ -154,6 +165,9 @@
   .list button { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; text-align: left; }
   .list .on { font-weight: 600; }
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .action { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 6px 12px; text-align: left; }
+  .action svg { flex: none; color: var(--t2); }
+  .action small { display: block; }
   small { font-size: 14px; font-weight: 400; color: var(--t2); }
   .mic { display: flex; align-items: center; min-height: 48px; padding: 0 12px; }
   .wide { width: 100%; min-height: 48px; margin-top: 6px; }

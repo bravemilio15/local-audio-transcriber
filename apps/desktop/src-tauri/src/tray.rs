@@ -15,7 +15,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
     let menu = Menu::new(app)?;
     menu.append(&item("open", "Abrir")?)?;
-    let off = state.settings().ball == Ball::Off;
+    let off = state.settings().ball == Ball::Off || crate::ball::away(app);
     menu.append(&item("ball", if off { "Mostrar la bolita" } else { "Ocultar la bolita" })?)?;
     if let Some(a) = active.as_ref() {
         menu.append(&PredefinedMenuItem::separator(app)?)?;
@@ -65,7 +65,13 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                 let app = app.clone();
                 std::thread::spawn(move || {
                     let mut settings = app.state::<AppState>().settings();
-                    settings.ball = if settings.ball == Ball::Off { Ball::Always } else { Ball::Off };
+                    // Si solo estaba oculta por ahora, basta con traerla de vuelta.
+                    settings.ball = match settings.ball {
+                        Ball::Off => Ball::Always,
+                        on if crate::ball::back(&app) => on,
+                        _ => Ball::Off,
+                    };
+                    settings.ball_offered = true;
                     let _ = crate::commands::apply(&app, settings);
                 });
             }

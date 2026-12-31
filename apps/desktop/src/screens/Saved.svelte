@@ -1,8 +1,10 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
+  import Drop from '../floating/Drop.svelte';
   import { duration, people } from '../lib/text';
 
   const s = $derived(app.saved);
+  const offer = $derived(app.boot?.platform === 'windows' && app.settings.ball === 'off' && !app.settings.ballOffered);
 </script>
 
 {#if s}
@@ -13,10 +15,24 @@
     {#if s.message}<p class="small soft">{s.message}</p>{/if}
     <div class="row wrap e d4">{#if app.batch > 1}<button type="button" class="pri" onclick={() => app.go('history')}>Ver en el historial</button>{:else}<button type="button" class="pri" onclick={() => app.openDocument(s.session)}>Leer la transcripción</button>{/if}<button type="button" class="sec" onclick={() => app.go('capture')}>Otra captura</button></div>
   </div>
+  {#if offer}
+    <section class="offer e d5" aria-label="Sugerencia">
+      <Drop size={72} mood="live" demo />
+      <div class="grow">
+        <h2>Graba sin abrir la ventana</h2>
+        <p>Una bolita queda sobre tus apps. Un clic y empieza a escuchar. La mueves, la escondes o la apagas cuando quieras.</p>
+        <div class="pair"><button type="button" class="pri" onclick={() => app.save({ ball: 'always', ballOffered: true })}>Probar la bolita</button><button type="button" onclick={() => app.save({ ballOffered: true })}>Ahora no</button></div>
+      </div>
+    </section>
+  {/if}
 {/if}
 
 <style>
   .box { max-width: 420px; padding-top: 70px; }
   h1 { margin: 20px 0 6px; }
+  .offer { display: flex; align-items: center; gap: 32px; max-width: 640px; margin: 64px auto 0; padding: 24px 28px 24px 36px; border-radius: 24px; background: var(--s); }
+  .offer h2 { font-size: 20px; }
+  .offer p { margin: 4px 0 14px; }
+  .pair { display: flex; flex-wrap: wrap; gap: 10px; }
   .row { justify-content: center; margin-top: 26px; }
 </style>

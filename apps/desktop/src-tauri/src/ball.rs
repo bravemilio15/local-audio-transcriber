@@ -19,12 +19,20 @@ pub const BALL: &str = "bolita";
 pub const PANEL: &str = "panel";
 
 /// Ventana de la bolita y su centro, en unidades lógicas. Sobra espacio para las ondas y la hora.
-const WINDOW: (f64, f64) = (132.0, 152.0);
-const CENTER: (f64, f64) = (66.0, 62.0);
+const WINDOW: (f64, f64) = (164.0, 152.0);
+const CENTER: (f64, f64) = (82.0, 62.0);
 const RADIUS: f64 = 28.0;
 /// Distancia al borde cuando está pegada, y desde dónde se pega.
 const MARGIN: f64 = 12.0;
 const SNAP: f64 = 70.0;
+/// Pegada a la pared, su centro queda a esta distancia; con el cursor encima sale hasta `OUT` más.
+const STUCK: f64 = 14.0;
+const OUT: f64 = 13.0;
+/// Más lejos que esto se desprende, y hasta aquí salta con un clic.
+const BREAKS: f64 = RADIUS * 1.92;
+const FREE: f64 = RADIUS * 2.24;
+/// Se pega si la lanzan contra un lado a esta velocidad, en unidades lógicas por segundo.
+const THROWN: f64 = 900.0;
 const PANEL_WIDTH: f64 = 356.0;
 /// Espacio del panel para su sombra.
 const SHADOW: f64 = 24.0;
@@ -73,18 +81,31 @@ impl Screen {
         self.inside((x, p.1))
     }
 
-    /// El lado al que está pegada, si detrás no hay otra pantalla.
+    /// La pared de ese lado (-1 o 1), si detrás no hay otra pantalla.
+    fn wall(&self, side: f64, y: f64, all: &[Screen]) -> Option<f64> {
+        let x = if side < 0.0 { self.x } else { self.x + self.w };
+        (!all.iter().any(|s| s.has((x + side * 20.0, y)))).then_some(x)
+    }
+
+    /// El lado junto al que descansa, para asomar solo la mitad.
     fn edge(&self, p: Point, all: &[Screen]) -> Option<f64> {
         let gap = (RADIUS + MARGIN) * self.scale;
-        let (left, right) = (self.x, self.x + self.w);
-        let (edge, beyond) = if (p.0 - left - gap).abs() < 1.0 {
-            (left, left - 20.0)
-        } else if (right - gap - p.0).abs() < 1.0 {
-            (right, right + 20.0)
+        let side = if (p.0 - self.x - gap).abs() < 1.0 {
+            -1.0
+        } else if (self.x + self.w - gap - p.0).abs() < 1.0 {
+            1.0
         } else {
             return None;
         };
-        (!all.iter().any(|s| s.has((beyond, p.1)))).then_some(edge)
+        self.wall(side, p.1, all)
+    }
+
+    /// El lado contra el que la estampan: lanzada hacia él, o empujada hasta tocarlo.
+    fn hit(&self, p: Point, speed: f64, all: &[Screen]) -> Option<f64> {
+        let side = if p.0 < self.x + self.w / 2.0 { -1.0 } else { 1.0 };
+        let d = if side < 0.0 { p.0 - self.x } else { self.x + self.w - p.0 } / self.scale;
+        let hit = d <= RADIUS || (d < RADIUS + 90.0 && speed * side > THROWN);
+        (hit && self.wall(side, p.1, all).is_some()).then_some(side)
     }
 }
 
@@ -122,6 +143,32 @@ pub struct View {
     detail: String,
 }
 
+/// La pared a la que está pegada, o de la que se acaba de desprender.
+struct Wall {
+    side: f64,
+    /// Va hacia ella; al tocarla queda pegada.
+    coming: bool,
+    stuck: bool,
+    /// Cuánto se acercó el cursor, de 0 a 1.
+    near: f64,
+    /// Le dieron clic: está saliendo.
+    leaving: bool,
+    since: Instant,
+}
+
+impl Wall {
+    fn new(side: f64, stuck: bool) -> Self {
+        Self {
+            side,
+            coming: !stuck,
+            stuck,
+            near: 0.0,
+            leaving: false,
+            since: Instant::now(),
+        }
+    }
+}
+
 #[derive(Default)]
 struct Inner {
     screens: Vec<Screen>,
@@ -133,6 +180,10 @@ struct Inner {
     held: Option<Point>,
     hover: bool,
     hidden: bool,
+    speed: Point,
+    wall: Option<Wall>,
+    /// Oculta hasta que se vuelva a abrir la app.
+    away: bool,
     /// En reposo: puede esconderse.
     idle: bool,
     calm_since: Option<Instant>,
@@ -152,7 +203,24 @@ struct Look {
     hover: bool,
     held: bool,
     hidden: bool,
-    left: bool,
+    stuck: bool,
+}
+
+/// Lo que cambia en cada cuadro, en unidades lógicas.
+#[derive(Clone, Serialize)]
+struct Motion {
+    x: f64,
+    y: f64,
+    wall: Option<WallView>,
+}
+
+#[derive(Clone, Serialize)]
+struct WallView {
+    /// Del centro de la bolita a la pared.
+    d: f64,
+    near: f64,
+    stuck: bool,
+    side: f64,
 }
 
 fn state(app: &AppHandle) -> std::sync::MutexGuard<'_, Inner> {
@@ -193,20 +261,31 @@ fn window_corner(center: Point, scale: f64) -> PhysicalPosition<i32> {
 }
 
 fn look(app: &AppHandle, s: &Inner) {
-    let left = screen_of(s.at, &s.screens).is_some_and(|m| s.at.0 < m.x + m.w / 2.0);
     let look = Look {
         hover: s.hover,
         held: s.held.is_some(),
         hidden: s.hidden,
-        left,
+        stuck: s.wall.as_ref().is_some_and(|w| w.stuck),
     };
     let _ = app.emit_to(BALL, "look", look);
 }
 
-fn saved_place(app: &AppHandle) -> Option<Point> {
+/// Dónde se quedó, y si estaba pegada a la pared.
+fn saved_place(app: &AppHandle) -> Option<(Point, bool)> {
     let text = app.state::<AppState>().library().ok()?.repo.setting("ball").ok()??;
-    let (x, y) = text.split_once(',')?;
-    Some((x.parse().ok()?, y.parse().ok()?))
+    let mut parts = text.split(',');
+    let place = (parts.next()?.parse().ok()?, parts.next()?.parse().ok()?);
+    Some((place, parts.next().is_some()))
+}
+
+fn save_place(app: &AppHandle) {
+    let (at, stuck) = {
+        let s = state(app);
+        (s.to, s.wall.as_ref().is_some_and(|w| w.coming || (w.stuck && !w.leaving)))
+    };
+    if let Ok(l) = app.state::<AppState>().library() {
+        let _ = l.repo.set_setting("ball", &format!("{},{}{}", at.0, at.1, if stuck { ",pegada" } else { "" }));
+    }
 }
 
 /// Un paso del movimiento. Devuelve cuánto esperar hasta el siguiente.
@@ -214,18 +293,42 @@ fn step(app: &AppHandle, dt: f64) -> Duration {
     let slow = Duration::from_millis(40);
     let Some(window) = app.get_webview_window(BALL) else { return slow };
     let cursor = app.cursor_position().ok().map(|p| (p.x, p.y));
-    let mut s = state(app);
+    let mut guard = state(app);
+    let s = &mut *guard;
     let Some(screen) = screen_of(s.at, &s.screens) else { return slow };
-    let before = (s.hover, s.held.is_some(), s.hidden);
+    let stuck = |s: &Inner| s.wall.as_ref().is_some_and(|w| w.stuck);
+    let before = (s.hover, s.held.is_some(), s.hidden, stuck(s));
 
     if let (Some(c), Some(grip)) = (cursor, s.held) {
         s.to = (c.0 - grip.0, c.1 - grip.1);
     }
-    if let Some(c) = cursor {
-        let near = RADIUS * screen.scale + if s.hover { 8.0 } else { 3.0 } * screen.scale;
-        s.hover = s.held.is_some() || (c.0 - s.at.0).hypot(c.1 - s.at.1) < near;
+    let away = cursor.map_or(f64::MAX, |c| (c.0 - s.at.0).hypot(c.1 - s.at.1) / screen.scale);
+    s.hover = s.held.is_some() || away < RADIUS + if s.hover { 8.0 } else { 3.0 };
+
+    // Pegada a la pared, sale poco a poco hacia el cursor que se acerca.
+    let mut warming = false;
+    if let Some(w) = &mut s.wall {
+        let wanted = if !w.stuck {
+            0.0
+        } else if s.held.is_some() || w.leaving {
+            1.0
+        } else {
+            (1.0 - (away - 26.0) / 130.0).clamp(0.0, 1.0)
+        };
+        warming = (wanted - w.near).abs() > 0.005;
+        w.near = if warming {
+            w.near + (wanted - w.near) * (1.0 - (-dt * 6.0).exp())
+        } else {
+            wanted
+        };
+        if (w.stuck || w.coming) && s.held.is_none() {
+            let d = if w.leaving { FREE } else { STUCK + OUT * w.near };
+            let x = if w.side < 0.0 { screen.x } else { screen.x + screen.w };
+            s.to.0 = x - w.side * d * screen.scale;
+        }
     }
-    let calm = s.idle && !s.open && !s.hover;
+
+    let calm = s.idle && !s.open && !s.hover && s.wall.is_none();
     if !calm {
         s.calm_since = None;
         if s.hidden {
@@ -242,34 +345,82 @@ fn step(app: &AppHandle, dt: f64) -> Duration {
         }
     }
 
-    // Sigue a la mano casi pegada; al soltarla llega suave, sin rebote.
-    let speed = if s.held.is_some() { 26.0 } else { 10.0 };
-    let k = 1.0 - (-dt * speed).exp();
+    // Sigue a la mano casi pegada; al soltarla llega suave. La pared la retiene un poco.
+    let rate = match (s.held.is_some(), before.3) {
+        (true, false) => 26.0,
+        (true, true) => 9.0,
+        (false, false) => 10.0,
+        (false, true) => 6.0,
+    };
+    let k = 1.0 - (-dt * rate).exp();
     let (dx, dy) = (s.to.0 - s.at.0, s.to.1 - s.at.1);
     let moving = dx.abs() > 0.4 || dy.abs() > 0.4;
+    let arrived = !moving && s.at != s.to;
     if moving {
         s.at = (s.at.0 + dx * k, s.at.1 + dy * k);
-        let _ = window.set_position(window_corner(s.at, screen.scale));
-        let _ = app.emit_to(BALL, "speed", (dx * k / dt / screen.scale, dy * k / dt / screen.scale));
-    } else if s.at != s.to {
+        s.speed = (dx * k / dt / screen.scale, dy * k / dt / screen.scale);
+    } else {
         s.at = s.to;
-        let _ = window.set_position(window_corner(s.at, screen.scale));
-        let _ = app.emit_to(BALL, "speed", (0.0, 0.0));
+        s.speed = (0.0, 0.0);
     }
-    let now = (s.hover, s.held.is_some(), s.hidden);
+
+    let mut loose = false;
+    let mut forget = false;
+    let wall = s.wall.as_mut().map(|w| {
+        let x = if w.side < 0.0 { screen.x } else { screen.x + screen.w };
+        let d = (x - s.at.0) * w.side / screen.scale;
+        if w.coming && d <= STUCK + 6.0 {
+            (w.coming, w.stuck) = (false, true);
+        } else if w.stuck && d > BREAKS {
+            // Se desprende como una gota.
+            (w.stuck, w.leaving, w.since) = (false, false, Instant::now());
+            loose = true;
+        }
+        forget = !w.stuck && !w.coming && w.since.elapsed() > Duration::from_millis(700);
+        WallView {
+            d,
+            near: w.near,
+            stuck: w.stuck,
+            side: w.side,
+        }
+    });
+    if forget {
+        s.wall = None;
+    }
+    if moving || arrived {
+        let _ = window.set_position(window_corner(s.at, screen.scale));
+    }
+    if moving || arrived || warming || forget {
+        let wall = wall.filter(|_| !forget);
+        let _ = app.emit_to(
+            BALL,
+            "motion",
+            Motion {
+                x: s.speed.0,
+                y: s.speed.1,
+                wall,
+            },
+        );
+    }
+    let now = (s.hover, s.held.is_some(), s.hidden, stuck(s));
     if now != before {
         if now.0 != before.0 {
             let _ = window.set_ignore_cursor_events(!now.0);
         }
-        look(app, &s);
+        look(app, s);
     }
+    let busy = moving || warming || now.1 || s.wall.as_ref().is_some_and(|w| !w.stuck);
     // El panel tarda en abrirse la primera vez: se prepara al acercar el cursor.
     let prepare = now.0 && !before.0 && app.get_webview_window(PANEL).is_none();
-    drop(s);
+    let settled = loose && !now.1;
+    drop(guard);
+    if settled {
+        save_place(app);
+    }
     if prepare {
         let _ = build(app, PANEL, (PANEL_WIDTH, 200.0));
     }
-    if moving || now.1 { Duration::from_millis(7) } else { slow }
+    if busy { Duration::from_millis(7) } else { slow }
 }
 
 /// Crea o quita la bolita según los ajustes.
@@ -279,7 +430,8 @@ fn keep(app: &AppHandle) {
         Ball::Always => true,
         Ball::Recording => app_state.busy() || !state(app).idle,
         Ball::Off => false,
-    } && app_state.library().is_ok();
+    } && app_state.library().is_ok()
+        && !state(app).away;
     let window = app.get_webview_window(BALL);
     if !wanted {
         for label in [BALL, PANEL] {
@@ -288,7 +440,7 @@ fn keep(app: &AppHandle) {
             }
         }
         let mut s = state(app);
-        (s.open, s.ready, s.placed) = (false, false, false);
+        (s.open, s.ready, s.placed, s.hidden, s.wall) = (false, false, false, false, None);
         return;
     }
     if window.is_none() {
@@ -305,14 +457,21 @@ fn keep(app: &AppHandle) {
     // Se conectó o quitó una pantalla, o cambió su escala: vuelve a un lugar visible.
     if s.placed && found != s.screens {
         s.hidden = false;
+        s.wall = None;
         s.to = screen_of(s.to, &found).unwrap().inside(s.to);
     }
     s.screens = found;
     if !s.placed {
         let first = s.screens[0];
-        let place = saved_place(app).unwrap_or((first.x + first.w, first.y + first.h * 0.72));
-        s.at = screen_of(place, &s.screens).unwrap().settle(place);
+        let (place, stuck) = saved_place(app).unwrap_or(((first.x + first.w, first.y + first.h * 0.72), false));
+        let screen = screen_of(place, &s.screens).unwrap();
+        s.at = screen.settle(place);
+        if stuck && let Some(side) = screen.hit(place, 0.0, &s.screens) {
+            s.at.0 = place.0;
+            s.wall = Some(Wall::new(side, true));
+        }
         s.to = s.at;
+        s.speed = (0.0, 0.0);
         s.placed = true;
         s.hover = false;
         if let Some(w) = app.get_webview_window(BALL) {
@@ -365,25 +524,79 @@ pub fn ball_grab(app: AppHandle, x: f64, y: f64) {
     let mut s = state(&app);
     let scale = screen_of(s.at, &s.screens).map_or(1.0, |m| m.scale);
     s.held = Some((x * scale, y * scale));
+    if s.wall.as_ref().is_some_and(|w| w.coming) {
+        s.wall = None;
+    }
     look(&app, &s);
 }
 
 #[tauri::command(async)]
 pub fn ball_drop(app: AppHandle) {
-    let place = {
+    {
         let mut s = state(&app);
         if s.held.take().is_none() {
             return;
         }
         if let Some(screen) = screen_of(s.to, &s.screens) {
-            s.to = screen.settle(s.to);
+            if s.wall.as_ref().is_some_and(|w| w.stuck) {
+                // No la jalaron lo suficiente: vuelve a la pared.
+                s.to = (s.to.0, screen.inside(s.to).1);
+            } else if let Some(side) = screen.hit(s.to, s.speed.0, &s.screens) {
+                s.wall = Some(Wall::new(side, false));
+                let wall = if side < 0.0 { screen.x } else { screen.x + screen.w };
+                s.to = (wall - side * STUCK * screen.scale, screen.inside(s.to).1);
+            } else {
+                s.wall = None;
+                s.to = screen.settle(s.to);
+            }
         }
         look(&app, &s);
-        s.to
-    };
-    if let Ok(l) = app.state::<AppState>().library() {
-        let _ = l.repo.set_setting("ball", &format!("{},{}", place.0, place.1));
     }
+    save_place(&app);
+}
+
+/// Despega la bolita de la pared.
+#[tauri::command(async)]
+pub fn ball_free(app: AppHandle) {
+    if let Some(w) = &mut state(&app).wall {
+        w.leaving = w.stuck;
+    }
+}
+
+/// La pega a la pared más cercana que no lleve a otra pantalla.
+#[tauri::command(async)]
+pub fn ball_stick(app: AppHandle) {
+    close(&app);
+    {
+        let mut s = state(&app);
+        let Some(screen) = screen_of(s.to, &s.screens) else { return };
+        let near = if s.to.0 < screen.x + screen.w / 2.0 { -1.0 } else { 1.0 };
+        let Some(side) = [near, -near].into_iter().find(|side| screen.wall(*side, s.to.1, &s.screens).is_some()) else {
+            return;
+        };
+        s.hidden = false;
+        s.wall = Some(Wall::new(side, false));
+        look(&app, &s);
+    }
+    save_place(&app);
+}
+
+/// La quita hasta que la persona vuelva a abrir la app.
+#[tauri::command(async)]
+pub fn ball_hide(app: AppHandle) {
+    close(&app);
+    state(&app).away = true;
+    keep(&app);
+    crate::tray::update(&app);
+}
+
+/// Si estaba oculta por ahora, vuelve. Devuelve si lo estaba.
+pub fn back(app: &AppHandle) -> bool {
+    std::mem::take(&mut state(app).away)
+}
+
+pub fn away(app: &AppHandle) -> bool {
+    state(app).away
 }
 
 #[tauri::command(async)]
@@ -391,7 +604,8 @@ pub fn ball_click(app: AppHandle, view: View) {
     {
         let mut s = state(&app);
         // Ese mismo clic pudo cerrar el panel al quitarle el foco.
-        if s.open || s.closed.is_some_and(|t| t.elapsed() < Duration::from_millis(250)) {
+        let same = s.view.mode == view.mode;
+        if (s.open && same) || (same && s.closed.is_some_and(|t| t.elapsed() < Duration::from_millis(250))) {
             drop(s);
             return close(&app);
         }
@@ -505,6 +719,17 @@ mod tests {
         assert_eq!(LEFT.edge((1880.0, 500.0), &[LEFT]), Some(1920.0));
         assert_eq!(LEFT.edge((800.0, 500.0), &both), None);
         assert_eq!(RIGHT.edge((4480.0 - 50.0, 500.0), &both), Some(4480.0));
+    }
+
+    #[test]
+    fn se_estampa_solo_si_la_lanzan_o_la_empujan() {
+        let one = [LEFT];
+        assert_eq!(LEFT.hit((100.0, 500.0), -1500.0, &one), Some(-1.0));
+        assert_eq!(LEFT.hit((100.0, 500.0), -200.0, &one), None, "llevada despacio, se queda al lado");
+        assert_eq!(LEFT.hit((100.0, 500.0), 1500.0, &one), None, "la lanzan hacia el otro lado");
+        assert_eq!(LEFT.hit((1900.0, 500.0), 0.0, &one), Some(1.0));
+        assert_eq!(LEFT.hit((1900.0, 500.0), 5000.0, &[LEFT, RIGHT]), None, "ahí sigue la otra pantalla");
+        assert_eq!(RIGHT.hit((4480.0 - 30.0, 500.0), 0.0, &[LEFT, RIGHT]), Some(1.0));
     }
 
     #[test]
