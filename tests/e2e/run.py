@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Recorre la app real con un motor de mentira. Uso y requisitos en README.md."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+URL = "http://127.0.0.1:4444"
+MODELS = {
+    "cohere-transcribe-2.0-Q8_0.gguf": 2352361856,
+    "cohere-transcribe-2.0-nano-Q8_0.gguf": 527797280,
+    "Nemotron-3-Diarization-Q8_0.gguf": 108664384,
+    "zipformer-small-audio-tagging.int8.onnx": 27038066,
+    "audioset-labels.csv": 14675,
+}
+
+
+def request(method, path, body=None):
+    data = None if body is None else json.dumps(body).encode()
+    r = urllib.request.Request(URL + path, method=method, data=data, headers={"Content-Type": "application/json"})
+    try:
+        return json.loads(urllib.request.urlopen(r, timeout=60).read())["value"]
+    except urllib.error.HTTPError as e:
+        raise SystemExit(e.read().decode()) from e
+
+
+class App:
+    def __init__(self, program):
+        options = {"tauri:options": {"application": str(program)}}
+        self.path = "/session/" + request("POST", "/session", {"capabilities": {"alwaysMatch": options}})["sessionId"]
+
+    def js(self, code):
+        return request("POST", self.path + "/execute/sync", {"script": code, "args": []})
+
+    def call(self, command, **args):
+        code = """const done = arguments[arguments.length - 1];
+        window.__TAURI_INTERNALS__.invoke(arguments[0], arguments[1]).then((v) => done({ ok: v ?? null }), (e) => done({ error: e }))"""
+        return request("POST", self.path + "/execute/async", {"script": code, "args": [command, args]})
+
+    def text(self):
+        return self.js("return document.body.innerText")
+
+    def click(self, name):
+        found = self.js(f"const b = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === {json.dumps(name)}); b?.click(); return !!b")
+        assert found, f"no hay un botón «{name}»"
+
+    def wait(self, text, seconds=60):
+        seen = []
+        for _ in range(seconds * 4):
+            seen.append(self.text())
+            if text in seen[-1]:
+                return seen
+            time.sleep(0.25)
+        raise AssertionError(f"no apareció «{text}»:\n{seen[-1]}")
+
+
+def main():
+    work = Path(tempfile.mkdtemp())
+    for name, source in {"transcriptor-local": ROOT / "target/debug/transcriptor-local", "transcriber-engine": Path(__file__).with_name("fake_engine.py")}.items():
+        shutil.copy(source, work / name)
+        (work / name).chmod(0o755)
+    # Datos propios: nunca toca los de la persona que ejecuta la prueba.
+    os.environ |= {"XDG_DATA_HOME": str(work / "data"), "E2E_CRASHED": str(work / "crashed")}
+    data = work / "data/io.github.bravemilio15.transcriptor-local"
+    (data / "models").mkdir(parents=True)
+    for name, size in MODELS.items():
+        with open(data / "models" / name, "w") as f:
+            f.truncate(size)  # vacíos: solo cuenta el tamaño
+    note = work / "Nota de voz.ogg"
+    tone = "aevalsrc=0.4*sin(300*2*PI*t)*(0.6+0.4*sin(9*t)):d=65:s=48000"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", tone, "-c:a", "libopus", str(note)], check=True)
+
+    driver = subprocess.Popen(["tauri-driver"])
+    time.sleep(2)
+    try:
+        app = App(work / "transcriptor-local")
+        app.wait("¿Qué quieres transcribir?")
+        settings = app.call("boot")["ok"]["settings"]
+        assert app.call("save_settings", settings=settings | {"keepAudio": True}) == {"ok": None}
+
+        assert app.call("start_file", path=str(note)) == {"ok": None}
+        seen = app.wait("Cifrado en este equipo")
+        assert any("El motor se cerró" in t for t in seen), "avisa cuando el motor se cae, y se recupera"
+
+        app.click("Leer la transcripción")
+        detail = app.wait("Persona 2")[-1]
+        assert "Música" in detail and "Persona 1" in detail and "de 1:0" in detail
+
+        found = app.call("list", search="segunda pers")["ok"]
+        assert [s["title"] for s in found] == ["Nota de voz"] and found[0]["people"] == 2
+        session = found[0]["id"]
+        app.call("name_speaker", id=session, speaker=1, name="Ana")
+        assert app.call("export", id=session, path=str(work / "salida.srt")) == {"ok": ""}
+        assert "Ana: Hola" in (work / "salida.srt").read_text(encoding="utf-8")
+
+        app.call("trash", id=session)
+        assert app.call("list", search="")["ok"] == []
+        app.call("restore", id=session)
+        assert len(app.call("list", search="")["ok"]) == 1
+
+        assert "error" in app.call("start_file", path="/no/existe.ogg")
+        assert "error" in app.call("unlock", code="equivocado")
+        saved = b"".join(p.read_bytes() for p in data.rglob("*") if p.is_file() and "models" not in p.parts and p.suffix in (".db", ".db-wal", ".audio"))
+        assert saved and b"segunda persona" not in saved, "lo guardado no se puede leer"
+        request("DELETE", app.path)
+    finally:
+        driver.terminate()
+        shutil.rmtree(work, ignore_errors=True)
+    print("Todo bien")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
