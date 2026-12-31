@@ -4,6 +4,10 @@ use crate::Word;
 
 /// Una persona que habla menos que esto en toda la sesión suele ser un error del modelo.
 const GHOST_MS: u64 = 1500;
+/// Pausa que separa dos tramos aunque no haya puntuación.
+const CLAUSE_PAUSE_MS: u64 = 600;
+/// Palabras seguidas que bastan para creer que de verdad habló otra persona.
+const REAL_TURN_WORDS: usize = 5;
 /// Distancia máxima para dar una palabra suelta al turno más cercano.
 const NEAR_MS: u64 = 1500;
 
@@ -51,6 +55,8 @@ pub fn assign_speakers(words: Vec<Word>, turns: &[Turn]) -> Vec<(Word, Option<u8
         }
     }
 
+    settle_clauses(&words, &mut who);
+
     let mut order: BTreeMap<u8, u8> = BTreeMap::new();
     words
         .into_iter()
@@ -60,6 +66,34 @@ pub fn assign_speakers(words: Vec<Word>, turns: &[Turn]) -> Vec<(Word, Option<u8
             (w, s.map(|s| *order.entry(s).or_insert(next)))
         })
         .collect()
+}
+
+/// Evita que una frase quede partida entre dos personas.
+///
+/// El modelo ubica los cambios con un margen de medio segundo, y al hablar rápido eso cae a
+/// mitad de frase. Cada tramo entre signos de puntuación o pausas pasa a quien más habló en él.
+fn settle_clauses(words: &[Word], who: &mut [Option<u8>]) {
+    let mut start = 0;
+    for i in 0..words.len() {
+        let ends = words[i].text.trim_end().ends_with(['.', ',', ';', ':', '?', '!', '\u{2026}']);
+        let pause = words.get(i + 1).is_none_or(|n| n.start_ms.saturating_sub(words[i].end_ms) > CLAUSE_PAUSE_MS);
+        if !ends && !pause {
+            continue;
+        }
+        let clause = start..i + 1;
+        start = i + 1;
+        let mut time: BTreeMap<Option<u8>, u64> = BTreeMap::new();
+        for k in clause.clone() {
+            *time.entry(who[k]).or_default() += words[k].end_ms.saturating_sub(words[k].start_ms).max(1);
+        }
+        // Si las dos partes son largas, faltó un signo entre dos personas de verdad.
+        let runs = who[clause.clone()].chunk_by(|a, b| a == b);
+        if time.len() < 2 || runs.clone().all(|r| r.len() >= REAL_TURN_WORDS) {
+            continue;
+        }
+        let best = time.into_iter().max_by_key(|t| t.1).and_then(|t| t.0);
+        who[clause].fill(best);
+    }
 }
 
 #[cfg(test)]
@@ -114,6 +148,48 @@ mod tests {
         assert_eq!(
             who(vec![w(800, 990), w(1010, 1190), w(1210, 1500), w(6000, 6200)], &turns),
             [Some(1), Some(1), Some(1), Some(2)]
+        );
+    }
+
+    fn say(text: &str) -> Vec<Word> {
+        text.split(' ')
+            .enumerate()
+            .map(|(i, t)| Word {
+                start_ms: i as u64 * 300,
+                end_ms: i as u64 * 300 + 280,
+                text: t.into(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn no_parte_una_frase_entre_dos_personas() {
+        // De una prueba real: "¿Cuál es el traje en mi" / "oferta?"
+        let words = say("¿Cuál es el traje en mi oferta? ¿Puede romper?");
+        assert_eq!(
+            who(words, &[t(0, 1750, 1), t(1750, 9000, 2)]),
+            [[Some(1); 7].as_slice(), &[Some(2); 2]].concat()
+        );
+    }
+
+    #[test]
+    fn respeta_el_cambio_en_una_coma() {
+        let words = say("Póntela, quítatela, atrás demonio atrás.");
+        assert_eq!(
+            who(
+                words,
+                &[t(0, 290, 1), t(300, 580, 2), t(600, 9000, 3), t(10_000, 12_000, 1), t(12_000, 14_000, 2)]
+            ),
+            [Some(1), Some(2), Some(3), Some(3), Some(3)]
+        );
+    }
+
+    #[test]
+    fn si_falta_el_signo_dos_turnos_largos_se_separan() {
+        let words = say("a qué hora llegas hoy pues creo que a las ocho");
+        assert_eq!(
+            who(words, &[t(0, 1490, 1), t(1490, 9000, 2), t(10_000, 12_000, 1)]),
+            [[Some(1); 5].as_slice(), &[Some(2); 6]].concat()
         );
     }
 
