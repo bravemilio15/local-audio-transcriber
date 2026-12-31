@@ -11,6 +11,16 @@ pub enum Theme {
     Dark,
 }
 
+/// Cuándo se ve la bolita sobre las demás ventanas.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Ball {
+    #[default]
+    Always,
+    Recording,
+    Off,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -24,6 +34,9 @@ pub struct Settings {
     pub mic: bool,
     pub mic_id: Option<String>,
     pub background: bool,
+    pub ball: Ball,
+    /// No sale en capturas ni al compartir pantalla.
+    pub ball_private: bool,
     pub autostart: bool,
     /// Ya leyó el recordatorio de pedir permiso a las demás personas.
     pub consent: bool,
@@ -43,6 +56,9 @@ impl Default for Settings {
             mic: false,
             mic_id: None,
             background: true,
+            // En Linux las ventanas flotantes dependen de cada escritorio; falta adaptarla.
+            ball: if cfg!(windows) { Ball::Always } else { Ball::Off },
+            ball_private: false,
             autostart: false,
             consent: false,
             recovery_shown: false,

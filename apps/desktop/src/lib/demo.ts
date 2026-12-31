@@ -9,7 +9,7 @@ const view = query.get('ver') ?? 'capturar';
 
 const settings: Settings = {
   theme: (query.get('tema') as Settings['theme']) ?? 'light', quality: 'auto', speakers: true, sounds: true, keepAudio: true, audioDays: 30,
-  mic: view === 'vivo', micId: null, background: true, autostart: false, consent: view !== 'permiso', recoveryShown: true,
+  mic: view === 'vivo', micId: null, background: true, ball: 'always', ballPrivate: false, autostart: false, consent: view !== 'permiso', recoveryShown: true,
 };
 const now = Math.floor(Date.now() / 1000);
 const session = (id: number, title: string, days: number, min: number, people: number, extra: Partial<SessionInfo> = {}): SessionInfo => ({
@@ -33,7 +33,7 @@ const phrases: [number | null, string][] = [
 const segments: Segment[] = phrases.map(([speaker, text], i) => ({ id: i + 1, track: 'main', start_ms: i * 6000, end_ms: i * 6000 + 4500, speaker, sound: speaker ? null : 'Música', text }));
 
 const boot = (): Boot => ({
-  version: '0.1.1', platform: 'windows', locked: view === 'cerrado', settings,
+  version: '0.2.0', platform: 'windows', locked: view === 'cerrado', settings,
   models: { usable: view !== 'bienvenida', large: false, largeMissing: 2_352_361_856, lightMissing: 663_514_405, downloading: false },
   active: null, unfinished: view === 'pendiente' ? [sessions[2]!] : [],
 });
@@ -68,6 +68,11 @@ const answers: Record<string, (a: Record<string, unknown>) => unknown> = {
   }),
   start_app: live,
   start_microphone: live,
+  app_logo: () => null,
+  logos: () => ({}),
+  take_goto: () => null,
+  ball_ready: () => void emit('look', { hover: query.has('encima'), held: false, hidden: false, left: false }),
+  panel_view: () => ({ mode: query.get('modo') ?? 'choose', session: 1, detail: query.get('modo') === 'error' ? 'El motor se cerró varias veces.' : '12 minutos, 2 personas' }),
   add_files: () => void setTimeout(live, 50),
   paste: () => 0,
   queue_view: () => ({ waiting: view === 'espera' ? ['Nota de voz de WhatsApp', 'Clase de redes, parte 2', 'Entrevista', 'Reunión'] : [], problem: null }),
@@ -99,5 +104,5 @@ const answers: Record<string, (a: Record<string, unknown>) => unknown> = {
   },
 };
 
-mockWindows('main');
+mockWindows(query.get('ventana') ?? 'main');
 mockIPC((cmd, args) => answers[cmd]?.((args ?? {}) as Record<string, unknown>), { shouldMockEvents: true });

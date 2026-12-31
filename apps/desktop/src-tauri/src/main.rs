@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! La ventana, la bandeja y la unión de todas las piezas.
 
+mod ball;
 mod bridge;
 mod commands;
 mod engine;
@@ -62,6 +63,7 @@ fn main() {
             tray::create(&handle)?;
             bridge::listen(handle.clone());
             engine::release_when_idle(handle.clone());
+            ball::run(handle.clone());
             if !std::env::args().any(|a| a == BACKGROUND) {
                 show_window(&handle);
             }
@@ -76,6 +78,20 @@ fn main() {
         .expect("no se pudo iniciar la app");
 
     app.run(|app, event| match event {
+        RunEvent::WindowEvent {
+            label,
+            event: WindowEvent::Focused(false),
+            ..
+        } if label == ball::PANEL => {
+            // Un clic en cualquier otro lugar cierra el panel.
+            let app = app.clone();
+            std::thread::spawn(move || ball::close(&app));
+        }
+        RunEvent::WindowEvent {
+            label,
+            event: WindowEvent::CloseRequested { api, .. },
+            ..
+        } if label != "main" => api.prevent_close(),
         RunEvent::WindowEvent {
             event: WindowEvent::CloseRequested { api, .. },
             ..

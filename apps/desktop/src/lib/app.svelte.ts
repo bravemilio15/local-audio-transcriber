@@ -42,6 +42,11 @@ class App {
       listen('cancelled', () => this.reset('capture')),
       listen<Download>('download', (e) => this.onDownload(e.payload)),
       listen('queue', () => this.readQueue()),
+      // Otra ventana o el menú junto al reloj cambió un ajuste.
+      listen<Settings>('settings', (e) => {
+        this.settings = e.payload;
+        this.paint();
+      }),
       listen<string>('update', (e) => (this.update = e.payload)),
     ]);
     await this.load();
@@ -128,6 +133,22 @@ class App {
     } catch (e) {
       this.error = failure(e);
     }
+  }
+
+  /** La bolita pidió abrir una transcripción en esta ventana. */
+  async followGoto() {
+    const open = async () => {
+      const id = await api.takeGoto();
+      if (id !== null) this.openDocument(id);
+    };
+    await listen('goto', open);
+    await open();
+  }
+
+  /** Olvida lo último guardado y vuelve al principio. */
+  forget() {
+    this.saved = this.error = null;
+    if (!this.active) this.screen = 'capture';
   }
 
   private async readQueue() {

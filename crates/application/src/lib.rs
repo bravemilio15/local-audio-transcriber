@@ -14,7 +14,7 @@ pub use models::{ModelChoice, Quality, pick_model, prepare};
 pub use pipeline::post_process;
 pub use ports::*;
 pub use runner::{Controls, Deps, Notice, Progress, RunOptions, SharedControls, Step, recover, run};
-pub use settings::{Settings, Theme};
+pub use settings::{Ball, Settings, Theme};
 pub use sounds::sound_name;
 
 /// Título inicial de una sesión en vivo o el nombre del archivo sin extensión.

@@ -3,6 +3,8 @@
 *{box-sizing:border-box}
 html,body,#app{height:100%}
 body{margin:0;background:var(--b);color:var(--t);font:16px/1.45 'Atkinson Hyperlegible Next Variable',system-ui,sans-serif;transition:background .2s,color .2s}
+/* La bolita y su panel: solo se ve lo dibujado. */
+.floating,.floating body{background:transparent;overflow:hidden;user-select:none}
 button,input,select,textarea{font:inherit;color:inherit}
 button{border:0;background:transparent;border-radius:12px;min-height:44px;padding:0 16px;cursor:pointer;transition:background .1s,transform .1s,color .1s}
 button:hover:not(:disabled){background:var(--h)}

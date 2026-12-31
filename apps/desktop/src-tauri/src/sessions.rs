@@ -93,6 +93,7 @@ pub fn start(app: &AppHandle, job: Job) -> Result<()> {
         });
         (job, title, source, mic)
     };
+    let _ = app.emit_to(crate::ball::BALL, "opening", ());
     let options = RunOptions {
         new: NewSession { title, source, mic },
         quality: settings.quality,

@@ -25,7 +25,7 @@
   let dropping = $state(false);
 
   $effect(() => {
-    void app.start();
+    void app.start().then(() => app.followGoto());
     // Soltar un archivo en cualquier parte de la ventana.
     if (!('__TAURI_INTERNALS__' in window)) return;
     const listening = import('@tauri-apps/api/webview').then(({ getCurrentWebview }) =>

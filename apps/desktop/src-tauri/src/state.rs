@@ -10,7 +10,7 @@ use model_store::DiskModelStore;
 use storage_sqlite::SqliteRepository;
 use tauri::{AppHandle, Manager};
 
-use crate::{engine::SharedEngine, queue::Queue, sessions::Active};
+use crate::{ball::Floating, engine::SharedEngine, queue::Queue, sessions::Active};
 
 /// El historial abierto. No existe mientras falte la clave.
 pub struct Library {
@@ -28,6 +28,9 @@ pub struct AppState {
     pub catalog: Box<dyn SourceCatalog>,
     pub active: Mutex<Option<Active>>,
     pub queue: Mutex<Queue>,
+    pub floating: Floating,
+    /// Transcripción que la ventana debe abrir en cuanto cargue.
+    pub goto: Mutex<Option<i64>>,
     pub downloading: Arc<AtomicBool>,
 }
 
@@ -46,6 +49,8 @@ impl AppState {
             catalog: catalog(),
             active: Mutex::default(),
             queue: Mutex::default(),
+            floating: Floating::default(),
+            goto: Mutex::default(),
             downloading: Arc::default(),
             dir,
         };

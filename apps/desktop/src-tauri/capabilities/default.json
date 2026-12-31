@@ -1,5 +1,5 @@
 {
   "identifier": "default",
-  "windows": ["main"],
+  "windows": ["main", "bolita", "panel"],
   "permissions": ["core:default", "core:event:default", "core:webview:default", "dialog:allow-open", "dialog:allow-save"]
 }

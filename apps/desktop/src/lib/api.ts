@@ -33,6 +33,8 @@ export interface Settings {
   mic: boolean;
   micId: string | null;
   background: boolean;
+  ball: 'always' | 'recording' | 'off';
+  ballPrivate: boolean;
   autostart: boolean;
   consent: boolean;
   recoveryShown: boolean;
@@ -106,6 +108,13 @@ export interface Download {
   error: string | null;
 }
 
+/** Lo que el panel de la bolita debe mostrar. */
+export interface View {
+  mode: 'choose' | 'session' | 'saved' | 'error';
+  session: number | null;
+  detail: string;
+}
+
 export const api = {
   boot: () => invoke<Boot>('boot'),
   unlock: (code: string) => invoke<void>('unlock', { code }),
@@ -113,6 +122,18 @@ export const api = {
   saveSettings: (settings: Settings) => invoke<void>('save_settings', { settings }),
   device: () => invoke<Device>('device'),
   sources: () => invoke<{ apps: AppInfo[]; mics: Mic[] }>('sources'),
+  logo: (source: AppInfo) => invoke<string | null>('app_logo', { source }),
+  logos: () => invoke<Record<string, string>>('logos'),
+  showMain: (document: number | null = null) => invoke<void>('show_main', { document }),
+  takeGoto: () => invoke<number | null>('take_goto'),
+  ballReady: () => invoke<void>('ball_ready'),
+  ballIdle: (idle: boolean) => invoke<void>('ball_idle', { idle }),
+  ballGrab: () => invoke<void>('ball_grab'),
+  ballDrop: () => invoke<void>('ball_drop'),
+  ballClick: (view: View) => invoke<void>('ball_click', { view }),
+  panelView: () => invoke<View>('panel_view'),
+  panelHeight: (height: number) => invoke<void>('panel_height', { height }),
+  panelClose: () => invoke<void>('panel_close'),
   prepare: () => invoke<void>('prepare_model'),
   startApp: (source: AppInfo) => invoke<void>('start_app', { source }),
   startMicrophone: () => invoke<void>('start_microphone'),

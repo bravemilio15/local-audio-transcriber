@@ -18,6 +18,8 @@
   const themes: [Settings['theme'], string][] = [['system', 'Sistema'], ['light', 'Claro'], ['dark', 'Oscuro']];
   const qualities: [Settings['quality'], string][] = [['auto', 'Automático'], ['large', 'Preciso'], ['light', 'Ligero']];
 
+  const balls: [Settings['ball'], string][] = [['always', 'Siempre'], ['recording', 'Al grabar'], ['off', 'Nunca']];
+
   let help = $state<string | null>(null);
   let erasing = $state(false);
   let notices = $state<string | null>(null);
@@ -69,6 +71,15 @@
       </div>
     {/if}
   </div>
+  {#if app.boot?.platform === 'windows'}
+    <div class="item e d2">
+      <div class="row wrap"><b>Bolita flotante</b><Help about="Bolita flotante" open={help === 'ball'} toggle={() => toggle('ball')} /><span class="grow"></span>{@render choice('Bolita flotante', balls, app.settings.ball, (v) => app.save({ ball: v as Settings['ball'] }))}</div>
+      {@render explain('ball', 'Queda sobre las demás ventanas para grabar con un clic. Arrástrala a donde quieras o suéltale un audio. No se ve sobre juegos en pantalla completa exclusiva.')}
+      {#if app.settings.ball !== 'off'}
+        <div class="row"><span class="grow soft">Ocultarla en capturas y al compartir pantalla</span><Switch on={app.settings.ballPrivate} label="Ocultar la bolita en capturas y al compartir pantalla" change={(ballPrivate) => app.save({ ballPrivate })} /></div>
+      {/if}
+    </div>
+  {/if}
   {#each toggles as t (t.key)}
     <div class="item e d3">
       <div class="row"><b>{t.name}</b><Help about={t.name} open={help === t.key} toggle={() => toggle(t.key)} /><span class="grow"></span><Switch on={app.settings[t.key]} label={t.name} change={(on) => app.save({ [t.key]: on })} /></div>

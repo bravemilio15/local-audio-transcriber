@@ -1,5 +1,6 @@
 use std::sync::atomic::Ordering::SeqCst;
 
+use application::Ball;
 use tauri::{
     AppHandle, Manager, Wry,
     menu::{Menu, MenuItem, PredefinedMenuItem},
@@ -14,6 +15,8 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
     let menu = Menu::new(app)?;
     menu.append(&item("open", "Abrir")?)?;
+    let off = state.settings().ball == Ball::Off;
+    menu.append(&item("ball", if off { "Mostrar la bolita" } else { "Ocultar la bolita" })?)?;
     if let Some(a) = active.as_ref() {
         menu.append(&PredefinedMenuItem::separator(app)?)?;
         if a.live {
@@ -58,6 +61,14 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         match event.id.as_ref() {
             "open" => show_window(app),
             "quit" => quit(app),
+            "ball" => {
+                let app = app.clone();
+                std::thread::spawn(move || {
+                    let mut settings = app.state::<AppState>().settings();
+                    settings.ball = if settings.ball == Ball::Off { Ball::Always } else { Ball::Off };
+                    let _ = crate::commands::apply(&app, settings);
+                });
+            }
             action => {
                 let _ = crate::commands::control(app.clone(), app.state(), action.into());
             }

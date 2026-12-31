@@ -5,6 +5,7 @@ use std::{
 };
 
 use application::*;
+use base64::Engine as _;
 use domain::{SAMPLE_RATE, Segment, Track, to_srt, to_txt};
 use serde::Serialize;
 use tauri::{
@@ -67,6 +68,18 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         paste,
         add_audio,
         queue_view,
+        app_logo,
+        logos,
+        show_main,
+        take_goto,
+        crate::ball::ball_ready,
+        crate::ball::ball_idle,
+        crate::ball::ball_grab,
+        crate::ball::ball_drop,
+        crate::ball::ball_click,
+        crate::ball::panel_view,
+        crate::ball::panel_height,
+        crate::ball::panel_close,
         clear_queue,
         control,
         list,
@@ -174,7 +187,55 @@ fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> 
         let launch = app.autolaunch();
         if settings.autostart { launch.enable()? } else { launch.disable()? }
     }
-    Ok(state.save_settings(settings)?)
+    apply(&app, settings)
+}
+
+/// Guarda los ajustes y avisa a las demás ventanas y a la bandeja.
+pub fn apply(app: &AppHandle, settings: Settings) -> Answer<()> {
+    app.state::<AppState>().save_settings(settings.clone())?;
+    for label in [crate::ball::BALL, crate::ball::PANEL] {
+        if let Some(w) = app.get_webview_window(label) {
+            let _ = w.set_content_protected(settings.ball_private);
+        }
+    }
+    let _ = app.emit("settings", settings);
+    tray::update(app);
+    Ok(())
+}
+
+fn data_url(png: &[u8]) -> String {
+    format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png))
+}
+
+#[tauri::command(async)]
+fn app_logo(state: State<AppState>, source: AppInfo) -> Option<String> {
+    state.catalog.logo(&source).map(|png| data_url(&png))
+}
+
+/// Logos de las apps que hay en el historial.
+#[tauri::command(async)]
+fn logos(state: State<AppState>) -> Answer<std::collections::HashMap<String, String>> {
+    Ok(state
+        .library()?
+        .repo
+        .logos()?
+        .into_iter()
+        .map(|(source, png)| (source, data_url(&png)))
+        .collect())
+}
+
+/// Abre la ventana, y en ella una transcripción si se pide.
+#[tauri::command(async)]
+fn show_main(app: AppHandle, state: State<AppState>, document: Option<i64>) {
+    crate::ball::close(&app);
+    *state.goto.lock().unwrap() = document;
+    crate::show_window(&app);
+    let _ = app.emit_to("main", "goto", ());
+}
+
+#[tauri::command(async)]
+fn take_goto(state: State<AppState>) -> Option<i64> {
+    state.goto.lock().unwrap().take()
 }
 
 #[derive(Serialize)]
@@ -231,6 +292,9 @@ fn microphone(state: &AppState) -> Result<Option<Box<dyn AudioSource>>> {
 fn start_app(app: AppHandle, state: State<AppState>, source: AppInfo) -> Answer<()> {
     let mic = microphone(&state)?;
     let main = state.catalog.open_app(&source)?;
+    if let (Some(png), Ok(l)) = (state.catalog.logo(&source), state.library()) {
+        let _ = l.repo.set_logo(&source.name, &png);
+    }
     Ok(start(
         &app,
         Job::New {
