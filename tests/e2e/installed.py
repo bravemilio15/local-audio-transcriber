@@ -218,7 +218,8 @@ def main():
         wait("¿Qué quieres transcribir?", 90)
         click("Un audio o video")
         click("Elegir un archivo")
-        time.sleep(3)
+        wait("Elegir audios o videos", 30)
+        time.sleep(4)  # el cuadro de Windows tarda en aceptar texto
         send_keys(str(audio.resolve()), with_spaces=True)
         send_keys("{ENTER}")
         wait("Guardado", 120)
