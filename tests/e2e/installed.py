@@ -37,6 +37,20 @@ def processes():
     return [x.split('","')[0].strip('"') + " " + x.split('","')[-1].strip('"') for x in lines if "transcri" in x.lower() or "webview2" in x.lower()]
 
 
+def own_use():
+    """Memoria propia, sin contar la compartida, y procesador durante 10 segundos."""
+    script = """
+    $names = 'transcriptor-local', 'msedgewebview2'
+    $before = (Get-Process $names | Measure-Object CPU -Sum).Sum
+    Start-Sleep 10
+    $cpu = (Get-Process $names | Measure-Object CPU -Sum).Sum - $before
+    $all = Get-CimInstance Win32_PerfRawData_PerfProc_Process | Where-Object { $_.Name -match '^(transcriptor-local|msedgewebview2)' }
+    $all | ForEach-Object { '    {0}: {1:N1} MB' -f $_.Name, ($_.WorkingSetPrivate / 1MB) }
+    '    total: {0:N1} MB, procesador: {1:N2} s de 10' -f (($all | Measure-Object WorkingSetPrivate -Sum).Sum / 1MB), $cpu
+    """
+    return subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True, errors="replace").stdout
+
+
 def window(title=TITLE):
     return Desktop(backend="uia").window(title=title, control_type="Window", found_index=0)
 
@@ -156,6 +170,7 @@ def floating(shots, sound):
         window().close()
         time.sleep(75)
         print("  Procesos:", processes())
+        print(own_use())
         shot(shots, "sola")
     finally:
         noise.kill()
