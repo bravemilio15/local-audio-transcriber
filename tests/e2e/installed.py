@@ -186,7 +186,7 @@ def reader(shots, video):
     print("  a los 3 s va por", clock())
     assert 2 <= clock() <= 5
     click("Pausar")
-    word = next(e for e in elements() if e.element_info.name.strip() == "Pedro")
+    word = next(e for e in elements() if "Pedro" in e.element_info.name)
     word.click_input()
     time.sleep(1)
     at = clock()
