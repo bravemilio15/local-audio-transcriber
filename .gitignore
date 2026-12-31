@@ -53,3 +53,10 @@ Thumbs.db
 desktop.ini
 .idea/
 .vscode/
+
+# Public audio samples used by the tests
+!tests/fixtures/public/**
+
+# TLA+ checker output
+states/
+*_TTrace_*
