@@ -50,4 +50,4 @@ Meta inicial: **12 horas** por sesión o archivo, por comprobar en la prueba de 
 5. La ventana dibuja solo las líneas visibles.
 6. Antes de empezar se comprueba el espacio libre; si se agota, la sesión se cierra guardando lo hecho.
 
-**Riesgo:** al separar personas por partes, "Persona 1" puede cambiar de número entre una parte y otra. Se mide en la fase 4 con audios de más de una hora.
+Las personas se separan de corrido, no por partes, para que "Persona 1" no cambie de número. Falta comprobarlo con audios de más de una hora.

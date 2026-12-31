@@ -11,19 +11,18 @@
 | Voz a texto | Cohere Transcribe 2, Q8 | Qwen3-ASR 1.7B |
 | Voz a texto, modo ligero | Cohere Transcribe 2 Nano | Whisper large-v3 INT8 |
 | Personas | Nemotron 3 Diarization, Q8 | Streaming Sortformer v2.1 |
-| Voz y silencio | Silero VAD v6 | FireRedVAD |
-| Música y sonidos | CED-Tiny | YAMNet |
-| Ejecución de VAD | transcribe.cpp (ya incluye Silero v6.2) | sherpa-onnx |
+| Dividir el audio en vivo | Pausas por nivel de sonido, código propio | Silero VAD v6.2, incluido en transcribe.cpp |
+| Música y sonidos | Zipformer small de icefall | CED-Tiny |
 | Ejecución de sonidos | sherpa-onnx | — |
 | Audio por app, Windows | WASAPI process loopback | — |
 | Lista de apps que suenan | Sesiones de audio de Windows (`IAudioSessionManager2`) | — |
 | Micrófono | WASAPI, en una pista aparte | — |
 | Audio por app, Linux (pendiente) | PipeWire | — |
-| Lectura de archivos | Symphonia + symphonia-opus | FFmpeg, si está instalado |
+| Lectura de archivos | Symphonia, con libopus para las notas de voz | FFmpeg, si está instalado |
 | Historial | SQLite con búsqueda de texto, cifrado con SQLCipher | — |
 | Audio guardado | Opus cifrado con XChaCha20-Poly1305 | AES-256-GCM |
 | Clave de cifrado | Almacén de credenciales del sistema (`keyring`) | — |
-| Extensión | TypeScript, Manifest V3, `tabCapture` | — |
+| Extensión | JavaScript sin dependencias, Manifest V3, `tabCapture` | — |
 | Puente con la extensión | Native messaging | — |
 | Instaladores | `.exe`; `.deb` pendiente | AppImage |
 
@@ -34,8 +33,7 @@
 | Cohere Transcribe 2 Q8 | 2,35 GB | Voz a texto | Apache 2.0 |
 | Cohere Transcribe 2 Nano Q8 | 528 MB | Modo ligero | Apache 2.0 |
 | Nemotron 3 Diarization Q8 | 109 MB | Quién habla | OpenMDW 1.1 |
-| CED-Tiny | 6,7 MB (ONNX) | Sonidos | Apache 2.0 |
-| Silero VAD v6 | Pocos MB | Voz y silencio | MIT |
+| Zipformer small, etiquetado | 27 MB (ONNX) | Sonidos | Apache 2.0 |
 
 ## Mediciones
 
@@ -67,14 +65,15 @@ Revisadas el 31 de diciembre de 2026 en los repositorios y fichas de cada proyec
 
 | Componente | Licencia | Qué implica |
 |---|---|---|
-| transcribe.cpp, Silero VAD | MIT | Incluir su aviso |
+| transcribe.cpp | MIT | Incluir su aviso |
 | Cohere Transcribe 2, Qwen3-ASR, sherpa-onnx | Apache 2.0 | Incluir licencia y avisos |
 | Nemotron 3 Diarization | OpenMDW 1.1 | Incluir licencia y avisos de origen |
-| CED-Tiny, modelo en Hugging Face (`mispeech/ced-tiny`) | Apache 2.0 | Usar **solo** estos archivos |
-| CED, código en GitHub (`RicherMans/CED`) | **GPL 3.0** | **No copiar ese código**: obligaría a publicar la app como GPL |
+| Zipformer small, etiquetado de audio (k2-fsa) | Apache 2.0 | Incluir licencia y avisos |
+| CED, código en GitHub (`RicherMans/CED`) | **GPL 3.0** | Descartado: obligaría a publicar la app como GPL |
+| Symphonia | MPL 2.0 | Se usa sin cambios; indicar dónde está su código |
 | TLA-ts | MIT modificada | Prohíbe venderlo y usarlo para entrenar o evaluar modelos de IA. No es código abierto en sentido estricto. Solo como herramienta de desarrollo; TLC cubre lo esencial sin esa condición |
 
-La app incluirá una pantalla con estos avisos. Si la licencia de CED-Tiny generara dudas, el reemplazo es YAMNet.
+La app muestra estos avisos en Ajustes, desde [`THIRD-PARTY.md`](../THIRD-PARTY.md).
 
 ## Por qué cada elección
 
@@ -86,9 +85,9 @@ La app incluirá una pantalla con estos avisos. Si la licencia de CED-Tiny gener
 
 **Nemotron 3 Diarization.** Frente a Sortformer v2.1 admite 8 personas en lugar de 4, pesa menos (109 MB contra 139 MB) y baja el error de 19,1 % a 12,7 % en DIHARD III [6]. Con 2 personas quedan casi empatados. Sin resultados separados para español.
 
-**Silero VAD v6.** No hay un ganador claro. FireRedVAD reporta mejor F1 (97,6 % contra 96,0 %), medido por sus autores con lectura limpia [13]. Se comparan ambos con audio propio.
+**Dividir por pausas, sin un modelo.** Solo hace falta saber dónde cortar, no qué borrar. El nivel de sonido basta, ahorra un modelo y funciona con música de fondo, donde corta en el punto más bajo. Silero queda como alternativa si los cortes resultan malos.
 
-**CED-Tiny.** 48,1 mAP en AudioSet con 5,5 M de parámetros [1].
+**Zipformer small.** Reemplaza a CED-Tiny [1], cuya conversión lista para usar salía de código GPL. En 13 sonidos de muestra ambos acertaron casi lo mismo y Zipformer fue más claro en risas y llanto. Es más pesado (27 MB contra 6 MB) y corre en la CPU.
 
 **Rust.** Sin recolector de basura y con seguridad de memoria. Un estudio lo midió 1,77 veces más lento que C en promedio por sus verificaciones [2]; aquí no es relevante porque el trabajo pesado corre en la GPU.
 
@@ -98,7 +97,7 @@ La app incluirá una pantalla con estos avisos. Si la licencia de CED-Tiny gener
 
 **SQLCipher.** Cifra el archivo completo, incluido el índice de búsqueda, sin cambiar las consultas. Su fabricante estima entre 5 y 15 % de sobrecarga; falta medirla aquí. Detalles en [07-privacidad.md](07-privacidad.md).
 
-**Symphonia.** Rust puro; evita incluir FFmpeg. symphonia-opus es muy reciente: hay que probarlo con notas de voz reales.
+**Symphonia.** Evita incluir FFmpeg. Para Opus se usa libopus, la implementación de referencia, porque symphonia-opus es muy reciente.
 
 ## Descartado
 

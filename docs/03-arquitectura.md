@@ -42,19 +42,17 @@ local-audio-transcriber/
 │   │   ├── model-store/       # Descarga y verificación de modelos
 │   │   └── engine-client/     # Habla con el motor
 │   ├── protocol/              # Mensajes entre app, motor y puente
-│   └── engine/
-│       ├── pipeline/          # Orden de los pasos
-│       └── models/            # Cohere, Nemotron, Silero, CED
+│   └── engine/                # Proceso aparte: voz, personas y sonidos
 ├── apps/
 │   ├── desktop/
-│   │   ├── src/               # Svelte: sources, live, history, settings
-│   │   └── src-tauri/
-│   ├── native-host/
+│   │   ├── src/               # Svelte: screens, parts, lib
+│   │   └── src-tauri/         # Ventana, bandeja y unión de las piezas
+│   ├── cli/                   # Transcribir un archivo desde la terminal
+│   ├── native-host/           # Puente con el navegador
 │   └── extension/
 ├── specs/                     # Modelos formales TLA+
 ├── tests/
-│   ├── fixtures/public/       # Audios públicos con licencia
-│   └── e2e/
+│   └── fixtures/public/       # Audios de prueba
 ├── benchmarks/                # Comparación de modelos y rendimiento
 └── docs/
 ```
@@ -67,7 +65,7 @@ Las carpetas se crean cuando su fase empieza, no antes.
 2. `application` depende solo de `domain`.
 3. Los adaptadores dependen de `application` y `domain`, nunca entre sí.
 4. `apps/desktop` es el único lugar que elige qué adaptador usar.
-5. `engine` y la app comparten solo `domain` y `protocol`.
+5. `engine` y la app comparten solo `protocol`.
 
 ## Puertos
 
@@ -83,7 +81,7 @@ De la app:
 | `KeyStore` | Crear, leer y restaurar la clave | Almacén del sistema |
 | `ModelStore` | Descargar y verificar modelos | Disco y red |
 
-Del motor: `SpeechToText`, `Diarizer`, `VoiceDetector` y `SoundTagger`.
+El motor es un solo puerto: transcribir, separar personas y reconocer sonidos.
 
 La exportación a TXT y SRT no es un puerto: es una función pura del dominio.
 
@@ -91,7 +89,7 @@ La exportación a TXT y SRT no es un puerto: es una función pura del dominio.
 
 1. La interfaz llama a `TranscribirArchivo`.
 2. `media-files` convierte el archivo a 16 kHz mono.
-3. El motor detecta voz, transcribe, separa personas y marca sonidos.
+3. El motor transcribe, separa personas y marca sonidos.
 4. `storage-sqlite` guarda los segmentos.
 5. La interfaz recibe solo texto y tiempos; el audio nunca pasa por ella.
 
@@ -126,10 +124,11 @@ Si el motor se cae, se reinicia y continúa desde el último bloque guardado. Tr
 ## Reglas del motor
 
 - **VAD para dividir, no para borrar.** En audio lejano y con ruido, recortar con Silero subió el error de 50,8 % a 62,0 % [5]. Las partes dudosas se conservan.
-- **Unir fragmentos de menos de 4 s** y fijar el idioma en español. Los autores de Cohere advierten errores en clips cortos con idioma automático [7].
+- **Trozos de 4 a 25 s**, cortados en las pausas, y con el idioma fijo en español. Los autores de Cohere advierten errores en clips cortos con idioma automático [7].
 - **Preparar la GPU al cargar:** una pasada corta en silencio, para que la primera frase no tarde más.
 - **Trabajar en serie:** texto, luego personas, luego sonidos, para no sumar VRAM.
-- **Elegir modelo según VRAM libre.** Valores iniciales, por ajustar: más de 4,5 GB, Cohere Q8; menos, el modo ligero; si tampoco cabe, esperar.
+- **Elegir modelo según VRAM libre.** Con 3,5 GB libres o más, Cohere Q8, que midió un máximo de 2,9 GB; con menos, el modo ligero. Un modelo ya cargado no se cambia a mitad de camino.
+- **Personas de corrido.** El audio completo pasa por una sola sesión del modelo, así que "Persona 1" es la misma de principio a fin.
 
 ## Segundo plano
 
