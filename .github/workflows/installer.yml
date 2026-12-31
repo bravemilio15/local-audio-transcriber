@@ -32,19 +32,22 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           cache-directories: C:\t
+          cache-on-failure: true
       - name: Vulkan SDK
         run: |
           curl.exe -sS -o "$env:RUNNER_TEMP\vulkan.exe" -L "https://sdk.lunarg.com/sdk/download/$env:VULKAN_VERSION/windows/vulkan_sdk.exe"
           & "$env:RUNNER_TEMP\vulkan.exe" --accept-licenses --default-answer --confirm-command install | Out-Null
           Add-Content $env:GITHUB_ENV "VULKAN_SDK=C:\VulkanSDK\$env:VULKAN_VERSION"
           Add-Content $env:GITHUB_PATH "C:\VulkanSDK\$env:VULKAN_VERSION\bin"
-      - name: Motor y puente del navegador
+      # En PowerShell: OpenSSL no se arma con el Perl de Git Bash.
+      - name: Puente del navegador y linea de comandos
+        run: cargo build --locked --release -p native-host -p transcriber-cli
+      - name: Motor
         shell: bash
         run: |
           out="$PWD/apps/desktop/src-tauri/engine"
           mkdir -p "$out"
           ENGINE_LIBS_DIR="$(cygpath -w "$out")" cargo build --locked --release -p engine --features gpu
-          cargo build --locked --release -p native-host -p transcriber-cli
           cp /c/t/release/transcriber-engine.exe /c/t/release/transcriber-bridge.exe "$out"
           cp /c/t/release/sherpa-onnx-c-api.dll /c/t/release/onnxruntime*.dll "$out"
           ls -la "$out"
