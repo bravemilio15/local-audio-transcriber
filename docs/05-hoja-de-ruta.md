@@ -48,7 +48,7 @@ En las máquinas Windows de GitHub, que no tienen GPU ni sonido, el 31 de diciem
 - [ ] Una nota de voz real de WhatsApp
 - [ ] La extensión, con varias pestañas sonando
 - [ ] Una sesión de más de una hora: memoria y numeración de las personas
-- [ ] Liberación de la GPU tras tres minutos sin uso
+- [ ] Liberación de la GPU a los pocos segundos de terminar
 - [ ] Bandeja y arranque con Windows
 
 En Pop!_OS, además:

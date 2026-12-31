@@ -20,7 +20,7 @@ Principalmente para su autor. Se construye de modo que cualquier persona pueda i
 | RF-06 | Separar a las personas que hablan (hasta 8) y permitir ponerles nombre |
 | RF-07 | Marcar música y otros sonidos |
 | RF-08 | Editar, buscar y guardar el historial de transcripciones |
-| RF-09 | Exportar a TXT y SRT |
+| RF-09 | Descargar el texto en TXT y SRT, el audio en OGG y el video original |
 | RF-10 | Seguir en segundo plano desde la bandeja del sistema |
 | RF-11 | Descargar los modelos en el primer uso y verificar su integridad |
 | RF-12 | Guardar, si el usuario quiere, el audio escuchado y volver a oírlo desde el texto |

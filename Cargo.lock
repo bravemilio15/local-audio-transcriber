@@ -88,7 +88,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "application"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "domain",
  "serde",
@@ -280,7 +280,7 @@ checksum = "1254ebf6529f3763c491acfb5ab6e960809e3c75a38584cc664f8c5667fb7107"
 
 [[package]]
 name = "audio-store"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "application",
  "chacha20poly1305",
@@ -599,7 +599,7 @@ dependencies = [
 
 [[package]]
 name = "capture-linux"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "application",
  "domain",
@@ -609,7 +609,7 @@ dependencies = [
 
 [[package]]
 name = "capture-windows"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "application",
  "domain",
@@ -1062,7 +1062,7 @@ dependencies = [
 
 [[package]]
 name = "desktop"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "application",
  "arboard",
@@ -1226,7 +1226,7 @@ dependencies = [
 
 [[package]]
 name = "domain"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "proptest",
  "serde",
@@ -1296,7 +1296,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
 name = "engine"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "protocol",
  "sherpa-onnx",
@@ -1305,7 +1305,7 @@ dependencies = [
 
 [[package]]
 name = "engine-client"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "application",
  "domain",
@@ -2388,7 +2388,7 @@ dependencies = [
 
 [[package]]
 name = "key-store"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "application",
  "domain",
@@ -2599,7 +2599,7 @@ dependencies = [
 
 [[package]]
 name = "media-files"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "application",
  "domain",
@@ -2662,7 +2662,7 @@ dependencies = [
 
 [[package]]
 name = "model-store"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "application",
  "domain",
@@ -2706,7 +2706,7 @@ dependencies = [
 
 [[package]]
 name = "native-host"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64 0.22.1",
  "interprocess",
@@ -3537,7 +3537,7 @@ dependencies = [
 
 [[package]]
 name = "protocol"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4360,7 +4360,7 @@ checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
 
 [[package]]
 name = "storage-sqlite"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "application",
  "domain",
@@ -5387,7 +5387,7 @@ checksum = "7e7f97482b15eaef61f3233de7ddbf6b0fcef437e87df2f714408c4b79112d91"
 
 [[package]]
 name = "transcriber-cli"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "application",
  "audio-store",

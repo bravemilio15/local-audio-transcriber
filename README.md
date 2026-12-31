@@ -6,7 +6,7 @@ Pasa a texto lo que suena en tu PC, en español y sin subir nada a internet.
 - Escucha **una sola pestaña**, con la extensión para Edge, Chrome o Brave.
 - Lee notas de voz de WhatsApp, audios y videos de hasta varias horas, uno o varios seguidos.
 - Separa hasta ocho personas, incluye tu micrófono aparte y marca música y otros sonidos.
-- Guarda el historial cifrado, con búsqueda, correcciones y exportación a TXT y SRT.
+- Guarda el historial cifrado, con búsqueda, nombres y correcciones. Descarga el texto en TXT o SRT, el audio en OGG y el video original.
 - Vuelve a escuchar desde cualquier palabra, y ve el video si vino de uno.
 
 Estado: primera versión, en pruebas. Funciona en Windows 11 y en Ubuntu 24.04, Pop!_OS 24.04 o más nuevos.
@@ -33,7 +33,7 @@ Queda sobre las demás ventanas para grabar sin abrir la app: un clic, eliges qu
 
 Arrástrala a donde quieras o suéltale un audio. Si la lanzas contra un lado de la pantalla, se queda pegada y se aclara; un clic o un jalón la despegan. Con el **clic derecho** se minimiza, se oculta o se apaga. En **Ajustes** se elige si se ve siempre, solo al grabar o nunca, y si sale al compartir pantalla. No se ve sobre juegos en pantalla completa exclusiva.
 
-En Linux siempre sale al compartir pantalla, y al llevarla a otro monitor aparece ahí al soltarla.
+En Linux siempre sale al compartir pantalla.
 
 ## Enviarle un audio
 
