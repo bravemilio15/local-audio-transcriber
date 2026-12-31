@@ -7,7 +7,7 @@
 | Texto, nombres, títulos e índice de búsqueda | SQLite cifrado con SQLCipher |
 | Audio, si se decide conservarlo | Opus en bloques cifrados con XChaCha20-Poly1305 |
 | Audio temporal de una sesión en curso | Igual que el anterior; se borra al terminar |
-| Clave | Almacén de credenciales de Windows, mediante `keyring` |
+| Clave | Almacén de credenciales de Windows, o el llavero del escritorio en Linux, mediante `keyring` |
 
 La clave se genera al azar en el primer uso. No hay contraseña: la app abre con la sesión de Windows del usuario.
 

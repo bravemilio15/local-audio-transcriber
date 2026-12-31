@@ -34,7 +34,7 @@ local-audio-transcriber/
 │   ├── application/           # Casos de uso y puertos
 │   ├── adapters/
 │   │   ├── capture-windows/   # WASAPI: apps, micrófono y lista de sesiones
-│   │   ├── capture-linux/     # PipeWire (pendiente)
+│   │   ├── capture-linux/     # PipeWire: apps, micrófono y sus nombres
 │   │   ├── media-files/       # Symphonia
 │   │   ├── storage-sqlite/    # SQLCipher
 │   │   ├── audio-store/       # Bloques Opus cifrados
@@ -73,8 +73,8 @@ De la app:
 
 | Puerto | Qué pide | Adaptadores |
 |---|---|---|
-| `AudioSource` | Bloques de audio a 16 kHz mono | App, micrófono, archivo, pestaña; Linux pendiente |
-| `SourceCatalog` | Apps que suenan, micrófonos y sus cambios | Windows |
+| `AudioSource` | Bloques de audio a 16 kHz mono | App, micrófono, archivo, pestaña |
+| `SourceCatalog` | Apps que suenan, micrófonos y sus cambios | Windows y Linux |
 | `TranscriptionEngine` | Audio → segmentos | `engine-client` |
 | `TranscriptRepository` | Guardar, leer y buscar | SQLite cifrado |
 | `AudioStore` | Escribir, leer y borrar bloques de audio | Archivos Opus cifrados |

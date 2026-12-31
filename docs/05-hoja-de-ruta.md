@@ -24,12 +24,12 @@ El código de las fases 1 a 7 está escrito. Una fase se da por terminada cuando
 |---|---|---|
 | 1. Motor | Archivo → texto por línea de comandos | Transcribe audios propios con Cohere y con Nano |
 | 2. App básica | Ventana, abrir archivo, historial cifrado, exportar | Un audio de WhatsApp termina en un SRT |
-| 3. Captura por app y micrófono | Solo Windows | Se transcribe una app con otra sonando, y una llamada con la voz propia aparte |
+| 3. Captura por app y micrófono | Windows y Linux | Se transcribe una app con otra sonando, y una llamada con la voz propia aparte |
 | 4. Personas y sonidos | Nombres editables y marcas `[música]` | DER medido con audio propio |
 | 5. Segundo plano | Bandeja, inicio automático, atajos | Se cumplen las metas de RAM y VRAM |
 | 6. Extensión | Una pestaña entre varias | Con 3 videos sonando se captura solo 1 |
 | 7. Instalador | `.exe` | Se instala en un equipo limpio |
-| Pendiente: Linux | Captura con PipeWire, ventana en Pop!_OS y `.deb` | Funciona igual que en Windows |
+| 8. Linux | Captura con PipeWire, bolita en Wayland y `.deb` | Funciona igual que en Windows |
 
 ## Comprobado sin la PC del autor
 
@@ -51,11 +51,19 @@ En las máquinas Windows de GitHub, que no tienen GPU ni sonido, el 31 de diciem
 - [ ] Liberación de la GPU tras tres minutos sin uso
 - [ ] Bandeja y arranque con Windows
 
+En Pop!_OS, además:
+
+- [ ] Que la ventana no salga en blanco con NVIDIA
+- [ ] La bolita en COSMIC, con dos pantallas de distinta escala
+- [ ] Que el motor elija la NVIDIA y no la Intel
+
+Falta en Linux: velocidad y video al volver a escuchar, y ocultar la bolita al compartir pantalla.
+
 ## Riesgos
 
 | Riesgo | Efecto | Respuesta |
 |---|---|---|
-| Ventana en blanco con NVIDIA en Linux | Interfaz inutilizable | Probar al retomar Linux; Slint |
+| Ventana en blanco con NVIDIA en Linux | Interfaz inutilizable | Probar en la PC del autor; Slint |
 | Español espontáneo peor que en las tablas | Texto poco útil | Probar con audios propios en fase 1; Qwen3-ASR como reemplazo |
 | Librerías muy nuevas | Cambios o errores | Fijar versiones y aislarlas en adaptadores |
 | Windows avisa por falta de firma | Desconfianza al instalar | Documentarlo; evaluar firma digital |
@@ -67,7 +75,7 @@ En las máquinas Windows de GitHub, que no tienen GPU ni sonido, el 31 de diciem
 | Licencia del código | MIT |
 | Motor de inferencia | transcribe.cpp con Vulkan, reemplazable por ser un adaptador |
 | Modelos de voz | Cohere Transcribe 2 Q8 como principal y Nano Q8 como ligero |
-| Plataforma inicial | Windows 11; Linux después |
+| Plataforma inicial | Windows 11; Linux desde diciembre de 2026 |
 | Cifrado del historial | Sí, texto y audio |
 | Conservar el audio | Sí, cifrado, 30 días por defecto |
 | Colores y tema | Hueso y carbón, acento azul; sigue a Windows |

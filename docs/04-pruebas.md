@@ -84,7 +84,7 @@ Son valores iniciales; se ajustan con mediciones reales.
 | Momento | Pruebas |
 |---|---|
 | Cada commit | Formato, clippy, unitarias y propiedades |
-| Cada PR | Lo anterior, integración, interfaz, contrato y TLA+, en Windows. Ubuntu se agrega cuando se retome Linux |
+| Cada PR | Lo anterior, integración, interfaz, contrato y TLA+, en Windows; en Ubuntu, además, la captura, la bolita y la app completa |
 | Antes de cada versión, en la PC con GPU | Calidad, rendimiento, resistencia y captura real |
 | Semanal | Mutación y fuzzing |
 

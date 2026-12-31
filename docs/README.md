@@ -1,6 +1,6 @@
 # Documentación
 
-Aplicación de escritorio que convierte audio en texto en español, en local y sin nube. Primero para Windows 11; Ubuntu/Pop!_OS queda pendiente.
+Aplicación de escritorio que convierte audio en texto en español, en local y sin nube. Para Windows 11 y Ubuntu/Pop!_OS 24.04.
 
 | Documento | Contenido |
 |---|---|
