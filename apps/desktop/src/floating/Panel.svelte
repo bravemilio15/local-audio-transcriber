@@ -6,6 +6,7 @@
   import { iconOf } from '../lib/sources';
   import { clock } from '../lib/text';
   import Icon from '../parts/Icon.svelte';
+  import NameField from '../parts/Name.svelte';
   import Logo from '../parts/Logo.svelte';
   import Switch from '../parts/Switch.svelte';
 
@@ -151,6 +152,7 @@
         {/each}
       {:else if view?.mode === 'saved'}
         <div class="row"><div class="info grow"><b>Guardado</b><small>{view.detail}</small></div><button type="button" class="pri" onclick={() => api.showMain(view!.session)}>Leer</button></div>
+        {#if view.session !== null}<div class="title"><NameField id={view.session} /></div>{/if}
       {:else if view?.mode === 'error'}
         <div class="info"><b>Algo no salió bien</b><small>{view.detail}</small></div>
         <button type="button" class="link" onclick={() => api.showMain()}>Abrir la ventana</button>
@@ -164,6 +166,7 @@
   /* El margen es SHADOW en ball.rs. */
   .space { padding: 24px; }
   .panel { padding: 12px; border-radius: 20px; background: var(--c); color: var(--t); box-shadow: 0 0 0 1px var(--l), 0 8px 22px rgba(0, 0, 0, .26); animation-duration: .24s; }
+  .title { padding: 6px 12px 8px; }
   .head { display: flex; align-items: center; padding-left: 12px; }
   h2 { flex: 1; font-size: 18px; }
   .list { display: grid; gap: 2px; margin: 4px 0; }

@@ -132,6 +132,26 @@ def check(work):
     assert app.call("export", id=session, path=str(work / "salida.srt")) == {"ok": ""}
     assert "Ana: Hola" in (work / "salida.srt").read_text(encoding="utf-8")
 
+    about = app.call("about", id=session)["ok"]
+    assert about == {"title": "Nota de voz", "audio": True, "original": {"extension": "ogg", "video": False}}
+    assert app.call("save_audio", id=session, path=str(work / "bajado.ogg")) == {"ok": None}
+    probe = ["ffprobe", "-v", "error", "-show_entries", "stream=codec_name:format=duration", "-of", "csv=p=0", str(work / "bajado.ogg")]
+    kind, seconds = subprocess.run(probe, capture_output=True, text=True, check=True).stdout.split()
+    assert kind == "opus" and abs(float(seconds) - 65) < 0.1, "el audio descargado dura lo mismo"
+    assert app.call("save_original", id=session, path=str(work / "copia.ogg")) == {"ok": None}
+    assert (work / "copia.ogg").read_bytes() == note.read_bytes()
+    size = note.stat().st_size
+    assert "error" in app.call("save_audio", id=session, path=str(note)) and note.stat().st_size == size, "no pisa el original"
+
+    app.click("Historial")
+    app.wait("Nota de voz", 10)
+    app.js("""document.querySelector('[title="Cambiar el nombre"]').click()""")
+    time.sleep(0.3)
+    app.js("""const i = document.querySelector('input.name'); i.value = 'Entrevista'; i.blur()""")
+    time.sleep(0.5)
+    assert [s["title"] for s in app.call("list", search="")["ok"]] == ["Entrevista"], "cambia el nombre desde el historial"
+    app.call("rename", id=session, title="Nota de voz")
+
     app.call("trash", id=session)
     assert app.call("list", search="")["ok"] == []
     app.call("restore", id=session)
