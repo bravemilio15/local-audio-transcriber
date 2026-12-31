@@ -13,7 +13,7 @@
 | Contrato | Que cada adaptador cumpla su puerto | Rust | 2 |
 | Instantáneas | Que TXT y SRT no cambien solos | insta | 2 |
 | Interfaz | Componentes y pantallas | Vitest | 2 |
-| Fallos | Motor caído, sin VRAM, archivo dañado | Rust | 2 |
+| Fallos | Motor caído, sin VRAM, archivo dañado, micrófono desconectado o bloqueado | Rust | 2 |
 | Extremo a extremo | La app real | WebdriverIO | 2 |
 | Cifrado | Archivos ilegibles sin la clave; recuperación con el código | Rust | 2 |
 | Resistencia | 4 horas seguidas; 12 antes de cada versión | Script propio | 3 |
@@ -31,13 +31,13 @@
 
 - **Diseño:** `specs/` contiene modelos TLA+ que se revisan con TLC, el verificador oficial.
 - **TypeScript:** [TLA-ts](https://github.com/aidenybai/tla-ts) convierte TypeScript en un modelo TLA+ y revisa cada estado alcanzable. Se usará en la lógica de estados de la interfaz y de la extensión (conectar, capturar, reconectar), no en pantallas ni estilos.
-- **Límites:** es un proyecto de investigación en versión 0.0.x, busca solo dentro de rangos acotados y pasar no equivale a estar libre de errores. Su README dice MIT, pero se ha señalado que su archivo LICENSE agrega condiciones; hay que leerlo antes de adoptarlo. Se usaría solo en desarrollo, nunca dentro de la app.
+- **Límites:** es un proyecto de investigación en versión 0.0.x, busca solo dentro de rangos acotados y pasar no equivale a estar libre de errores. Su licencia es MIT con condiciones añadidas (ver [02-stack.md](02-stack.md)). Se usaría solo en desarrollo, nunca dentro de la app.
 
 ## Calidad de IA
 
 | Grupo | Contenido | Dónde vive |
 |---|---|---|
-| Público | Español de FLEURS | `tests/fixtures/public/` |
+| Público | Español de FLEURS (CC BY 4.0) y charlas y entrevistas de Wikimedia Commons (CC BY-SA) | Se descargan; lista en [`benchmarks/fase0`](../benchmarks/fase0/README.md) |
 | Privado | WhatsApp, YouTube, juego, varias personas, música | Solo en la PC del autor |
 
 Se mide:
@@ -46,6 +46,8 @@ Se mide:
 - **DER:** error al separar personas.
 - **Texto inventado** en silencio y música.
 - **Segundos de proceso por minuto de audio.**
+
+Los videos de YouTube no se descargan: sus condiciones no lo permiten. Se prueban reproduciéndolos y capturando su sonido, que es justo lo que hará la app.
 
 Los audios privados requieren permiso de quienes hablan y nunca se suben. La referencia se corrige a mano y todos los modelos usan la misma normalización de texto.
 

@@ -25,6 +25,12 @@ La clave se genera al azar en el primer uso. No hay contraseña: la app abre con
 
 El texto y el audio se descifran en memoria mientras se usan. Nunca se escriben descifrados en disco ni en los registros de la app.
 
+## Micrófono y otras personas
+
+- El micrófono viene apagado. Mientras está activo, la ventana y la bandeja lo muestran.
+- Silenciado, no se guarda nada de su sonido.
+- Antes de la primera captura en vivo, la app recuerda avisar a las demás personas y pedir su permiso. Es un recordatorio, no asesoría legal: las reglas cambian según el país.
+
 ## Guardar el audio
 
 - Es opcional y viene desactivado.

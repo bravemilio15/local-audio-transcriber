@@ -7,14 +7,17 @@
 | Núcleo, captura y motor | Rust | — |
 | App de escritorio | Tauri 2 | Slint |
 | Interfaz | Svelte 5, TypeScript, Tailwind CSS | — |
-| Motor de inferencia | transcribe.cpp con CUDA | sherpa-onnx |
+| Motor de inferencia | transcribe.cpp 0.6, con Vulkan o CUDA según las mediciones | sherpa-onnx |
 | Voz a texto | Cohere Transcribe 2, Q8 | Qwen3-ASR 1.7B |
 | Voz a texto, modo ligero | Cohere Transcribe 2 Nano | Whisper large-v3 INT8 |
 | Personas | Nemotron 3 Diarization, Q8 | Streaming Sortformer v2.1 |
 | Voz y silencio | Silero VAD v6 | FireRedVAD |
 | Música y sonidos | CED-Tiny | YAMNet |
-| Ejecución de VAD y sonidos | sherpa-onnx | — |
+| Ejecución de VAD | transcribe.cpp (ya incluye Silero v6.2) | sherpa-onnx |
+| Ejecución de sonidos | sherpa-onnx | — |
 | Audio por app, Windows | WASAPI process loopback | — |
+| Lista de apps que suenan | Sesiones de audio de Windows (`IAudioSessionManager2`) | — |
+| Micrófono | WASAPI, en una pista aparte | — |
 | Audio por app, Linux (pendiente) | PipeWire | — |
 | Lectura de archivos | Symphonia + symphonia-opus | FFmpeg, si está instalado |
 | Historial | SQLite con búsqueda de texto, cifrado con SQLCipher | — |
@@ -29,16 +32,35 @@
 | Modelo | Archivo | Función | Licencia |
 |---|---|---|---|
 | Cohere Transcribe 2 Q8 | 2,35 GB | Voz a texto | Apache 2.0 |
-| Cohere Transcribe 2 Nano | ~0,9 GB sin comprimir | Modo ligero | Apache 2.0 |
+| Cohere Transcribe 2 Nano Q8 | 528 MB | Modo ligero | Apache 2.0 |
 | Nemotron 3 Diarization Q8 | 109 MB | Quién habla | OpenMDW 1.1 |
-| CED-Tiny | 5,5 M de parámetros | Sonidos | Por confirmar |
-| Silero VAD v6 | Pocos MB | Voz y silencio | Por confirmar |
+| CED-Tiny | 6,7 MB (ONNX) | Sonidos | Apache 2.0 |
+| Silero VAD v6 | Pocos MB | Voz y silencio | MIT |
 
-La VRAM de Cohere Q8 se **estima** en 3 a 4 GB; falta medirla.
+La documentación del motor midió 2,5 GB para Cohere Q8 y 0,59 GB para Nano Q8 con Vulkan, en otro equipo. Falta medirlo en la RTX 5070.
+
+## Licencias
+
+Revisadas el 31 de diciembre de 2026 en los repositorios y fichas de cada proyecto. El código de la app es MIT.
+
+| Componente | Licencia | Qué implica |
+|---|---|---|
+| transcribe.cpp, Silero VAD | MIT | Incluir su aviso |
+| Cohere Transcribe 2, Qwen3-ASR, sherpa-onnx | Apache 2.0 | Incluir licencia y avisos |
+| Nemotron 3 Diarization | OpenMDW 1.1 | Incluir licencia y avisos de origen |
+| CED-Tiny, modelo en Hugging Face (`mispeech/ced-tiny`) | Apache 2.0 | Usar **solo** estos archivos |
+| CED, código en GitHub (`RicherMans/CED`) | **GPL 3.0** | **No copiar ese código**: obligaría a publicar la app como GPL |
+| TLA-ts | MIT modificada | Prohíbe venderlo y usarlo para entrenar o evaluar modelos de IA. No es código abierto en sentido estricto. Solo como herramienta de desarrollo; TLC cubre lo esencial sin esa condición |
+
+La app incluirá una pantalla con estos avisos. Si la licencia de CED-Tiny generara dudas, el reemplazo es YAMNet.
 
 ## Por qué cada elección
 
 **Cohere Transcribe 2.** Menor error en español entre los modelos abiertos comparables en FLEURS: 2,06 % frente a 2,53 % de Whisper large-v3 y 2,73 % de Qwen3-ASR 1.7B [7]. Da el tiempo de cada palabra, necesario para asignar texto a personas. Las cifras son del fabricante y de lectura limpia: **no hay pruebas independientes con español espontáneo**. Por eso el modelo es intercambiable y Qwen3-ASR 1.7B compite en las pruebas: tuvo 10,0 % de error en videos de YouTube en español, frente a 15,7 % de Whisper [12].
+
+**Vulkan o CUDA.** El motor ya viene compilado para Windows con ambos. Vulkan funciona con NVIDIA, AMD e Intel y no obliga a repartir las librerías de CUDA, así que se prefiere si la diferencia de velocidad es pequeña. Se decide en la fase 0.
+
+**Sin NVIDIA.** Se usa Nano por Vulkan y, si no hay GPU útil, por CPU, donde necesita menos de 1 GB de RAM.
 
 **Nemotron 3 Diarization.** Frente a Sortformer v2.1 admite 8 personas en lugar de 4, pesa menos (109 MB contra 139 MB) y baja el error de 19,1 % a 12,7 % en DIHARD III [6]. Con 2 personas quedan casi empatados. Sin resultados separados para español.
 

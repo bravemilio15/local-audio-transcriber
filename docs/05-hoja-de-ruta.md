@@ -2,9 +2,12 @@
 
 ## Fase 0: comprobar los riesgos
 
+Se ejecuta con [`benchmarks/fase0`](../benchmarks/fase0/README.md).
+
 Pruebas pequeñas y desechables. Si alguna falla, se cambia el stack antes de construir.
 
-- [ ] transcribe.cpp compila con CUDA en Windows
+- [ ] transcribe.cpp funciona en Windows con Vulkan y con CUDA; se elige uno
+- [ ] Windows muestra Discord y Chrome cuando suenan, y los micrófonos conectados
 - [ ] Cohere Q8 usa menos de 4 GB de VRAM
 - [ ] SQLCipher compila en Windows y la búsqueda de texto funciona cifrada
 - [ ] symphonia-opus lee notas de voz reales de WhatsApp
@@ -16,7 +19,7 @@ Pruebas pequeñas y desechables. Si alguna falla, se cambia el stack antes de co
 |---|---|---|
 | 1. Motor | Archivo → texto por línea de comandos | Cohere y Qwen3 comparados con audios propios |
 | 2. App básica | Ventana, abrir archivo, historial cifrado, exportar | Un audio de WhatsApp termina en un SRT |
-| 3. Captura por app | Solo Windows | Se transcribe una app con otra sonando |
+| 3. Captura por app y micrófono | Solo Windows | Se transcribe una app con otra sonando, y una llamada con la voz propia aparte |
 | 4. Personas y sonidos | Nombres editables y marcas `[música]` | DER medido con audio propio |
 | 5. Segundo plano | Bandeja, inicio automático, atajos | Se cumplen las metas de RAM y VRAM |
 | 6. Extensión | Una pestaña entre varias | Con 3 videos sonando se captura solo 1 |
@@ -42,19 +45,20 @@ Pruebas pequeñas y desechables. Si alguna falla, se cambia el stack antes de co
 | Cifrado del historial | Sí, texto y audio |
 | Conservar el audio | Opcional, 30 días por defecto |
 | Colores y tema | Hueso y carbón, acento azul; sigue a Windows |
+| Micrófono | Opcional, apagado al inicio, con silenciar y elección de dispositivo |
+| Equipos sin NVIDIA | Compatibles, con el modelo ligero y un aviso |
+| Grabar a otras personas | Recordatorio de pedir permiso antes de la primera captura |
+| Actualizaciones | La app avisa; el usuario decide cuándo instalar |
+| Extensión | Instalación manual al inicio |
+| Licencias de terceros | Revisadas; ver [02-stack.md](02-stack.md) |
 | Ícono y animación | Página con voz; esfera fluida |
 
 ## Decisiones pendientes
 
 | Decisión | Se necesita antes de |
 |---|---|
-| Equipos sin NVIDIA: Vulkan, CPU o no compatibles | Fase 1 |
-| Aviso de consentimiento al grabar a otras personas | Fase 3 |
-| Pantallas definitivas | Fase 2 |
+| Vulkan o CUDA | Fase 1, con los resultados de la fase 0 |
 | Nombre comercial de la app | Fase 7 |
-| Actualizaciones: manuales o automáticas | Fase 7 |
-| Extensión: Chrome Web Store o instalación manual | Fase 6 |
-| Confirmar licencias de Silero, CED-Tiny y TLA-ts | Fase 1 |
 
 ## Reglas de trabajo
 

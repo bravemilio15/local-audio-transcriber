@@ -33,7 +33,7 @@ local-audio-transcriber/
 │   ├── domain/                # Sesión, Segmento, Persona, exportación. Sin dependencias externas
 │   ├── application/           # Casos de uso y puertos
 │   ├── adapters/
-│   │   ├── capture-windows/   # WASAPI
+│   │   ├── capture-windows/   # WASAPI: apps, micrófono y lista de sesiones
 │   │   ├── capture-linux/     # PipeWire (pendiente)
 │   │   ├── media-files/       # Symphonia
 │   │   ├── storage-sqlite/    # SQLCipher
@@ -75,7 +75,8 @@ De la app:
 
 | Puerto | Qué pide | Adaptadores |
 |---|---|---|
-| `AudioSource` | Bloques de audio a 16 kHz mono | Windows, archivo, pestaña; Linux pendiente |
+| `AudioSource` | Bloques de audio a 16 kHz mono | App, micrófono, archivo, pestaña; Linux pendiente |
+| `SourceCatalog` | Apps que suenan, micrófonos y sus cambios | Windows |
 | `TranscriptionEngine` | Audio → segmentos | `engine-client` |
 | `TranscriptRepository` | Guardar, leer y buscar | SQLite cifrado |
 | `AudioStore` | Escribir, leer y borrar bloques de audio | Archivos Opus cifrados |
@@ -101,6 +102,16 @@ La exportación a TXT y SRT no es un puerto: es una función pura del dominio.
 3. Cada bloque de audio se escribe cifrado, se transcribe y se guarda su texto.
 4. Al detener, se procesa lo pendiente y se ejecutan personas y sonidos sobre el audio guardado.
 5. Al terminar, el audio se borra, salvo que el usuario haya elegido conservarlo.
+
+## Dos pistas: la app y el micrófono
+
+El micrófono se guarda en una pista aparte, nunca mezclado con la app. Así:
+
+- La voz propia se marca como "Tú" sin que el modelo tenga que adivinarla.
+- Silenciar el micrófono no toca lo demás: su pista recibe silencio y los tiempos no se desplazan.
+- Si se desconecta, la captura de la app sigue y se avisa.
+
+Las dos pistas usan el mismo reloj. Si el micrófono capta los parlantes, la frase repetida se descarta comparando ambas pistas; el método se prueba en la fase 3.
 
 ## Estados de una sesión
 

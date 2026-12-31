@@ -24,6 +24,9 @@ Principalmente para su autor. Se construye de modo que cualquier persona pueda i
 | RF-10 | Seguir en segundo plano desde la bandeja del sistema |
 | RF-11 | Descargar los modelos en el primer uso y verificar su integridad |
 | RF-12 | Guardar, si el usuario quiere, el audio escuchado y volver a oírlo desde el texto |
+| RF-13 | Incluir el micrófono (de la PC o externo), elegir cuál y silenciarlo durante la captura |
+| RF-14 | Detectar sola las apps que suenan (Discord, Chrome, juegos) y mostrarlas |
+| RF-15 | Avisar cuando algo necesite atención, con una salida clara |
 
 ## Requisitos no funcionales
 
@@ -35,6 +38,7 @@ Principalmente para su autor. Se construye de modo que cualquier persona pueda i
 | RNF-04 | La app funciona en Windows 11. Ubuntu/Pop!_OS con PipeWire queda pendiente |
 | RNF-05 | El texto y el audio guardados están cifrados y solo se leen dentro de la app |
 | RNF-06 | Una sesión o un archivo puede durar horas (meta: 12) sin que crezca la RAM |
+| RNF-07 | Funciona sin tarjeta NVIDIA, con el modelo ligero y un aviso de que será más lento |
 
 ## Metas de rendimiento (por medir)
 
@@ -57,7 +61,9 @@ Principalmente para su autor. Se construye de modo que cualquier persona pueda i
 
 ## Límites conocidos
 
-- **Pestañas:** Chrome exige que la persona active la extensión con un clic en esa pestaña. La app no puede empezar a capturarla por su cuenta.
+- **Pestañas:** Chrome exige que la persona active la extensión con un clic en esa pestaña. La app no puede empezar a capturarla por su cuenta. La alternativa sin extensión es capturar todo Chrome.
+- **Discord:** su audio trae a los demás, no la voz propia; para eso está el micrófono. Las notificaciones llegan mezcladas con las voces.
+- **Eco:** sin audífonos, el micrófono capta también los parlantes y puede repetir frases. La app lo avisa.
 - **Voces mezcladas:** aislar una app no aísla la voz. Si un juego mezcla música y diálogo, el modelo recibe ambos.
 - **Atajo global en COSMIC:** el escritorio todavía no ofrece esa función a las apps. La alternativa es crear el atajo en los ajustes de COSMIC y que ejecute un comando de la app.
 - **Precisión:** la salida necesita revisión humana. No es una transcripción oficial.

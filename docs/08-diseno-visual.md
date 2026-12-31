@@ -1,6 +1,6 @@
 # Diseño visual
 
-Estado: dirección aprobada. Las pantallas en claro, oscuro y ventana pequeña están en un prototipo navegable, pendiente de aprobación final.
+Estado: aprobado, con un prototipo navegable en claro, oscuro y ventana pequeña.
 
 ## Principios
 
@@ -108,6 +108,24 @@ El foco del teclado es un contorno de 2 px con el color de acento.
 claro `#2F5F8A` `#94502B` `#1D6A6A` `#6B4E96` `#5E6420` `#9A3F6B` `#56616B` `#7A3B7A`;
 oscuro `#8FB8DB` `#E3A987` `#7FC4C0` `#B9A3E0` `#C0C67A` `#E39ABF` `#B3BFC9` `#D39BD3`.
 
+## Avisos
+
+Cada aviso dice qué pasó y qué hacer. No interrumpen: salen arriba del texto y se van solos si el problema se resuelve.
+
+| Situación | Tipo | Salida |
+|---|---|---|
+| Micrófono desconectado | Aviso | Sigue con el de la PC; Cambiar |
+| Windows bloquea el micrófono | Error | Abrir ajustes |
+| No se oye nada hace un minuto | Aviso | Revisar el volumen de la app |
+| Eco | Aviso | Usar audífonos |
+| Poco espacio en el disco | Aviso | Horas que alcanzan; Liberar |
+| Poca memoria de GPU | Aviso | Cambia al modo ligero |
+| Sin NVIDIA | Aviso | Modo ligero; Detalles |
+| El motor se cerró | Error | El audio está a salvo; Reintentar |
+| Versión nueva | Información | Actualizar cuando se quiera |
+
+La única ventana que detiene es la que pide avisar a otras personas antes de grabar.
+
 ## Movimiento
 
 | Momento | Qué pasa | Duración |
@@ -140,10 +158,6 @@ Curva: `cubic-bezier(.2, .8, .2, 1)`. Salir es más rápido que entrar, nada blo
 | Fotos o capturas, si las hay | WebP |
 
 Reglas de la esfera: 30 cuadros por segundo como máximo, sin dibujar con la ventana cerrada u oculta, y quieta si Windows tiene las animaciones desactivadas. Falta medir su uso de GPU con el modelo cargado.
-
-## Pendiente
-
-- Aprobación final de las pantallas.
 
 ## Fuentes
 
