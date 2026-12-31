@@ -96,6 +96,9 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         restore,
         erase_all,
         export,
+        about,
+        save_audio,
+        save_original,
         clip,
         retry,
         keep_unfinished,
@@ -526,6 +529,94 @@ fn export(state: State<AppState>, id: i64, path: Option<PathBuf>) -> Answer<Stri
         return Ok(String::new());
     }
     Ok(text)
+}
+
+/// El nombre de una transcripción y lo que se puede descargar de ella.
+#[derive(Serialize)]
+struct About {
+    title: String,
+    audio: bool,
+    original: Option<OriginalFile>,
+}
+
+#[derive(Serialize)]
+struct OriginalFile {
+    extension: String,
+    video: bool,
+}
+
+#[tauri::command(async)]
+fn about(state: State<AppState>, id: i64) -> Answer<About> {
+    let l = state.library()?;
+    let original = l.repo.file(id)?.map(PathBuf::from).filter(|p| p.is_file());
+    Ok(About {
+        title: l.repo.session(id)?.title,
+        audio: listen::duration(&l, id)? > 0,
+        original: original.and_then(|p| {
+            Some(OriginalFile {
+                extension: listen::extension(&p)?,
+                video: listen::is_video(&p),
+            })
+        }),
+    })
+}
+
+/// Descarga el audio guardado como un `.ogg` normal, sin cifrar.
+#[tauri::command(async)]
+fn save_audio(state: State<AppState>, id: i64, path: PathBuf) -> Answer<()> {
+    let l = state.library()?;
+    let total = listen::duration(&l, id)?;
+    // Si es el mismo archivo del que salió, no se pisa con una copia de menos calidad.
+    if same_file(&l, id, &path)? {
+        return Err(Error::Other("Ese es el archivo original. Elige otro nombre.".into()).into());
+    }
+    whole_file(&path, |file| {
+        let mut out = std::io::BufWriter::new(file);
+        audio_store::write_ogg(&mut out, total, |from, len| listen::mixed(&l, id, from, len))?;
+        std::io::Write::flush(&mut out).map_err(disk)
+    })?;
+    Ok(())
+}
+
+/// Descarga una copia del audio o video del que salió.
+#[tauri::command(async)]
+fn save_original(state: State<AppState>, id: i64, path: PathBuf) -> Answer<()> {
+    let l = state.library()?;
+    if same_file(&l, id, &path)? {
+        return Ok(()); // ya está ahí
+    }
+    let from = l.repo.file(id)?.ok_or_else(|| Error::Other("No se sabe de qué archivo salió.".into()))?;
+    let mut from = std::fs::File::open(from).map_err(|_| Error::Other("El archivo original ya no está en su carpeta.".into()))?;
+    whole_file(&path, |file| std::io::copy(&mut from, file).map(drop).map_err(disk))?;
+    Ok(())
+}
+
+fn disk(e: std::io::Error) -> Error {
+    if e.kind() == std::io::ErrorKind::StorageFull {
+        Error::DiskFull
+    } else {
+        Error::Storage(e.to_string())
+    }
+}
+
+fn same_file(l: &crate::state::Library, id: i64, path: &Path) -> Result<bool> {
+    let real = |p: &Path| std::fs::canonicalize(p).ok();
+    Ok(l.repo.file(id)?.is_some_and(|f| real(Path::new(&f)).is_some_and(|f| Some(f) == real(path))))
+}
+
+/// Escribe al lado y cambia el nombre al terminar: si algo falla, no queda un archivo a medias.
+fn whole_file(path: &Path, write: impl FnOnce(&mut std::fs::File) -> Result<()>) -> Result<()> {
+    let mut part = path.as_os_str().to_owned();
+    part.push(".parte");
+    let part = PathBuf::from(part);
+    let done = std::fs::File::create(&part)
+        .map_err(disk)
+        .and_then(|mut f| write(&mut f))
+        .and_then(|()| std::fs::rename(&part, path).map_err(disk));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&part);
+    }
+    done
 }
 
 /// Un tramo del audio guardado, como WAV. Para Linux, donde la ventana no lee `sonido:`.

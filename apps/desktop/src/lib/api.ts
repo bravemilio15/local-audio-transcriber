@@ -113,6 +113,13 @@ export interface Download {
   error: string | null;
 }
 
+/** El nombre de una transcripción y lo que se puede descargar de ella. */
+export interface About {
+  title: string;
+  audio: boolean;
+  original: { extension: string; video: boolean } | null;
+}
+
 /** Lo que el panel de la bolita debe mostrar. */
 export interface View {
   mode: 'menu' | 'choose' | 'session' | 'saved' | 'error';
@@ -162,6 +169,9 @@ export const api = {
   restore: (id: number) => invoke<void>('restore', { id }),
   eraseAll: () => invoke<void>('erase_all'),
   export: (id: number, path: string | null) => invoke<string>('export', { id, path }),
+  about: (id: number) => invoke<About>('about', { id }),
+  saveAudio: (id: number, path: string) => invoke<void>('save_audio', { id, path }),
+  saveOriginal: (id: number, path: string) => invoke<void>('save_original', { id, path }),
   clip: (id: number, fromMs: number, lenMs: number) => invoke<ArrayBuffer>('clip', { id, fromMs, lenMs }),
   retry: (id: number) => invoke<void>('retry', { id }),
   keepUnfinished: (id: number) => invoke<void>('keep_unfinished', { id }),
