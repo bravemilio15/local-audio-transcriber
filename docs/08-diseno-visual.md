@@ -1,6 +1,6 @@
 # Diseño visual
 
-Estado: dirección aprobada. Las pantallas actuales son una primera propuesta y deben rehacerse con estas reglas.
+Estado: dirección aprobada. Las pantallas en claro, oscuro y ventana pequeña están en un prototipo navegable, pendiente de aprobación final.
 
 ## Principios
 
@@ -13,8 +13,8 @@ Estado: dirección aprobada. Las pantallas actuales son una primera propuesta y 
 
 | Uso | Claro | Oscuro |
 |---|---|---|
-| Fondo | `#F6F3EC` | `#262624` |
-| Paneles | `#FCFAF5` | `#30302D` |
+| Fondo | `#F6F3EC` | `#262524` |
+| Paneles | `#FCFAF5` | `#302E2C` |
 | Texto | `#2B2A27` | `#ECE8DF` |
 | Texto secundario | `#66625A` | `#B3AEA3` |
 | Acento | `#2F5F8A` | `#8FB8DB` |
@@ -63,9 +63,9 @@ Una sola pieza animada: una esfera fluida que reacciona al volumen real. Movimie
 | Sin sonido | Gris | Ondas | Casi quieta |
 | En pausa | Gris | Pausa | Quieta |
 | Procesando | Azul | Ondas | Rápida |
-| Guardado | Verde | Visto | Se aquieta |
-| Aviso | Ámbar | ! | Lenta |
-| Error | Rojo | ✕ | Casi quieta |
+| Guardado | Verde | Círculo con visto | Se aquieta |
+| Aviso | Ámbar | Triángulo con exclamación | Lenta |
+| Error | Rojo | Octágono con equis | Casi quieta |
 
 | Color | Claro | Oscuro | Contraste mínimo |
 |---|---|---|---|
@@ -74,6 +74,60 @@ Una sola pieza animada: una esfera fluida que reacciona al volumen real. Movimie
 | Rojo | `#9C3B34` | `#EDA299` | 6,1:1 |
 
 El color nunca va solo: siempre lo acompañan un símbolo y un texto. Los campos con error muestran el mensaje debajo.
+
+## Íconos de la interfaz
+
+Trazo redondeado, en SVG. **Nunca se usan emojis ni símbolos de texto.** Cada mensaje tiene su propia forma, para distinguirlo sin depender del color.
+
+| Uso | Forma |
+|---|---|
+| Correcto | Círculo relleno con visto |
+| Error | Octágono relleno con equis |
+| Aviso | Triángulo relleno con exclamación |
+| Duda | Círculo sin relleno con exclamación; al tocarlo se abre la explicación |
+
+## Colores por estado
+
+| Elemento | Estado | Claro | Oscuro |
+|---|---|---|---|
+| Botón principal | Normal | `#2F5F8A` | `#8FB8DB` |
+| | Encima | `#274F74` | `#A6C8E5` |
+| | Pulsado | `#1F405E` | `#7AA6CC` |
+| | Desactivado | `#E9E5DB` | `#363633` |
+| Fila | Encima | `#EEEAE0` | `#393735` |
+| | Pulsada | `#E6E1D5` | `#43403D` |
+| | Elegida | `#E1E9EF` | `#34424E` |
+| Campo | Borde | `#8A857A` | `#8B877D` |
+| Fondo de mensaje | Correcto | `#E3ECE2` | `#2F3B32` |
+| | Aviso | `#F3E8D0` | `#40382A` |
+| | Error | `#F5E1DD` | `#442F2C` |
+
+El foco del teclado es un contorno de 2 px con el color de acento.
+
+**Personas (hasta 8), siempre con su nombre:**
+claro `#2F5F8A` `#94502B` `#1D6A6A` `#6B4E96` `#5E6420` `#9A3F6B` `#56616B` `#7A3B7A`;
+oscuro `#8FB8DB` `#E3A987` `#7FC4C0` `#B9A3E0` `#C0C67A` `#E39ABF` `#B3BFC9` `#D39BD3`.
+
+## Movimiento
+
+| Momento | Qué pasa | Duración |
+|---|---|---|
+| Abrir la app | Crece la esfera y el contenido entra en orden | 0,6 s |
+| Primera descarga | La esfera se llena según el avance | Real |
+| Cambiar de sección | Lo anterior se funde y lo nuevo sube 12 px | 0,3 s |
+| Llega una frase | Aparece con un desenfoque corto | 0,3 s |
+| Soltar un archivo | La zona crece y la página flota | 0,4 s |
+| Procesar | Cada paso termina con un visto que se dibuja | 0,4 s |
+| Guardar | Aparece la página y se dibuja el visto | 0,5 s |
+| Reproducir | El resaltado pasa de una frase a otra | 0,25 s |
+| Abrir una duda | La explicación se despliega debajo | 0,25 s |
+| Borrar | La fila se cierra y aparece "Deshacer" | 0,25 s |
+| Confirmación | La ventana crece y el fondo se oscurece | 0,4 s |
+| Error o aviso | Baja suave, sin sacudidas | 0,3 s |
+| Tema | Los colores se funden | 0,2 s |
+| Botones | Cambian de color y se hunden un poco | 0,1 s |
+
+Curva: `cubic-bezier(.2, .8, .2, 1)`. Salir es más rápido que entrar, nada bloquea los clics y no se anima lo que se repite mucho: escribir, buscar o moverse con el teclado.
 
 ## Formatos
 
@@ -89,7 +143,7 @@ Reglas de la esfera: 30 cuadros por segundo como máximo, sin dibujar con la ven
 
 ## Pendiente
 
-- Pantallas rehechas en claro, oscuro y ventana pequeña.
+- Aprobación final de las pantallas.
 
 ## Fuentes
 
