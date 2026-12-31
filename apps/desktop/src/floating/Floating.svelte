@@ -107,8 +107,8 @@
 
 <div class={['place', mood === 'rest' && 'quiet', look.hidden && 'hidden']}>
   <Drop bind:this={ball} size={56} {mood} {speed} muted={!!a?.mic && a.muted && a.live} />
-  <button type="button" class={{ 'held': look.held }} aria-label={NAMES[mood]} title={look.held || panel ? undefined : NAMES[mood]} tabindex="-1" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} oncontextmenu={(e) => e.preventDefault()}></button>
-  {#if time}<span class="time num">{time}</span>{/if}
+  <button type="button" class={{ 'held': look.held }} aria-label={NAMES[mood]} tabindex="-1" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} oncontextmenu={(e) => e.preventDefault()}></button>
+  {#if time && !panel}<span class="time num">{time}</span>{/if}
 </div>
 
 <style>

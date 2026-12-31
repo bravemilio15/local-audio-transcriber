@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, failure, type SessionInfo } from '../lib/api';
   import { app } from '../lib/app.svelte';
+  import { iconOfSource } from '../lib/sources';
   import { summary } from '../lib/text';
   import Icon from '../parts/Icon.svelte';
 
@@ -63,7 +64,7 @@
     {#each items as s, i (s.id)}
       <div class={[`item e d${Math.min(5, i + 1)}`, leaving === s.id && 'leaving']}>
         <button type="button" class="open" onclick={() => app.openDocument(s.id)}>
-          {#if logos[s.source]}<img src={logos[s.source]} width="26" height="26" alt={s.source} />{/if}
+          {#if logos[s.source]}<img src={logos[s.source]} width="26" height="26" alt={s.source} />{:else}<span class="kind"><Icon name={iconOfSource(s.source)} size={26} /></span>{/if}
           <span class="grow"><b>{s.title}</b><small>{s.snippet ?? summary(s)}</small></span>
         </button>
         {#if s.state === 'failed' && s.has_audio}<button type="button" class="sec" disabled={!!app.active} onclick={() => app.resume(s)}>Continuar</button>{/if}
@@ -90,6 +91,7 @@
   .item { display: flex; align-items: center; gap: 4px; min-height: 72px; max-height: 120px; border-bottom: 1px solid var(--l); transition: max-height .26s var(--ease), min-height .26s var(--ease), opacity .14s; }
   .leaving { min-height: 0; max-height: 0; opacity: 0; overflow: hidden; }
   .open { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; min-height: 68px; padding: 8px 12px; text-align: left; }
+  .kind { color: var(--t2); }
   img { flex: none; object-fit: contain; }
   b, small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   b { font-weight: 500; }
