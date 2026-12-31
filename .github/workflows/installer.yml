@@ -51,6 +51,8 @@ jobs:
           ENGINE_LIBS_DIR="$(cygpath -w "$out")" cargo build --locked --release -p engine --features gpu
           cp /c/t/release/transcriber-engine.exe /c/t/release/transcriber-bridge.exe "$out"
           cp /c/t/release/sherpa-onnx-c-api.dll /c/t/release/onnxruntime*.dll "$out"
+          # Librerias de Microsoft que el motor necesita y no toda PC tiene.
+          cp /c/Windows/System32/{msvcp140,msvcp140_1,vcruntime140,vcruntime140_1,vcomp140}.dll "$out"
           ls -la "$out"
       - name: Ventana e instalador
         working-directory: apps/desktop
@@ -64,7 +66,8 @@ jobs:
       - name: Instalar y transcribir con lo instalado
         shell: bash
         run: |
-          setup=$(ls /c/t/release/bundle/nsis/*.exe)
+          setup="$PWD/Transcriptor-local-setup.exe"
+          cp /c/t/release/bundle/nsis/*.exe "$setup"
           ls -la "$setup"
           MSYS_NO_PATHCONV=1 "$setup" /S
           dir="$LOCALAPPDATA/Transcriptor local"
@@ -90,11 +93,11 @@ jobs:
         with:
           name: instalador
           path: |
-            C:\t\release\bundle\nsis\*.exe
+            Transcriptor-local-setup.exe
             ventana.png
       - name: Publicar la version
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
-        run: gh release create "$GITHUB_REF_NAME" /c/t/release/bundle/nsis/*.exe --title "$GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" Transcriptor-local-setup.exe --title "$GITHUB_REF_NAME" --generate-notes
