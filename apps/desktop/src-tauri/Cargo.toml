@@ -1,0 +1,40 @@
+[package]
+name = "desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "transcriptor-local"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = "2.8"
+
+[dependencies]
+application.workspace = true
+audio-store.workspace = true
+domain.workspace = true
+engine-client.workspace = true
+interprocess = "2.4"
+key-store.workspace = true
+media-files.workspace = true
+model-store.workspace = true
+protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+storage-sqlite.workspace = true
+tauri = { version = "2.13", features = ["tray-icon", "image-png"] }
+tauri-plugin-autostart = "2.7"
+tauri-plugin-dialog = "2.9"
+tauri-plugin-opener = "2.7"
+tauri-plugin-single-instance = "2.5"
+ureq = { version = "3", features = ["json"] }
+
+[target.'cfg(windows)'.dependencies]
+capture-windows.workspace = true
+winreg = "0.55"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]

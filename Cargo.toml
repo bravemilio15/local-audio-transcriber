@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["crates/domain", "crates/application", "crates/protocol", "crates/engine", "crates/adapters/*", "apps/cli"]
+members = ["crates/domain", "crates/application", "crates/protocol", "crates/engine", "crates/adapters/*", "apps/cli", "apps/desktop/src-tauri", "apps/native-host"]
+default-members = ["crates/domain", "crates/application", "crates/protocol", "crates/adapters/*", "apps/native-host"]
 # La ventana y el motor necesitan librerías del sistema; se compilan aparte con -p.
 
 [workspace.package]

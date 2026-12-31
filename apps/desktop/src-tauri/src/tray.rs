@@ -1,0 +1,106 @@
+use std::sync::atomic::Ordering::SeqCst;
+
+use tauri::{
+    AppHandle, Manager, Wry,
+    menu::{Menu, MenuItem, PredefinedMenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+};
+
+use crate::{show_window, state::AppState};
+
+fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let state = app.state::<AppState>();
+    let active = state.active.lock().unwrap();
+    let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
+    let menu = Menu::new(app)?;
+    menu.append(&item("open", "Abrir")?)?;
+    if let Some(a) = active.as_ref() {
+        menu.append(&PredefinedMenuItem::separator(app)?)?;
+        if a.live {
+            menu.append(&item("pause", if a.controls.paused.load(SeqCst) { "Continuar" } else { "Pausar" })?)?;
+            if a.mic {
+                menu.append(&item(
+                    "mute",
+                    if a.controls.muted.load(SeqCst) {
+                        "Activar mi micrófono"
+                    } else {
+                        "Silenciar mi micrófono"
+                    },
+                )?)?;
+            }
+        }
+        menu.append(&item("stop", "Terminar y guardar")?)?;
+    }
+    menu.append(&PredefinedMenuItem::separator(app)?)?;
+    menu.append(&item("quit", "Salir")?)?;
+    Ok(menu)
+}
+
+pub fn create(app: &AppHandle) -> tauri::Result<()> {
+    let mut tray = TrayIconBuilder::with_id("main")
+        .tooltip("Transcriptor local")
+        .menu(&menu(app)?)
+        .show_menu_on_left_click(false);
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.on_tray_icon_event(|tray, event| {
+        if let TrayIconEvent::Click {
+            button: MouseButton::Left,
+            button_state: MouseButtonState::Up,
+            ..
+        } = event
+        {
+            show_window(tray.app_handle());
+        }
+    })
+    .on_menu_event(|app, event| {
+        match event.id.as_ref() {
+            "open" => show_window(app),
+            "quit" => quit(app),
+            action => {
+                let _ = crate::commands::control(app.clone(), app.state(), action.into());
+            }
+        };
+    })
+    .build(app)?;
+    Ok(())
+}
+
+/// Con algo en curso, primero se guarda.
+fn quit(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let state = app.state::<AppState>();
+        if let Some(a) = state.active.lock().unwrap().as_ref() {
+            a.controls.stop.store(true, SeqCst);
+        }
+        // Lo que no alcance a terminar se retoma al volver a abrir.
+        for _ in 0..100 {
+            if !state.busy() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        app.exit(0);
+    });
+}
+
+pub fn update(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let Some(tray) = handle.tray_by_id("main") else { return };
+        if let Ok(m) = menu(&handle) {
+            let _ = tray.set_menu(Some(m));
+        }
+        let state = handle.state::<AppState>();
+        let text = match state.active.lock().unwrap().as_ref() {
+            None => "Transcriptor local".to_string(),
+            Some(a) if a.controls.paused.load(SeqCst) => "Transcriptor local: en pausa".into(),
+            Some(a) if a.live && a.mic && !a.controls.muted.load(SeqCst) => format!("Escuchando {} y tu micrófono", a.source),
+            Some(a) if a.live => format!("Escuchando {}", a.source),
+            Some(a) => format!("Transcribiendo {}", a.title),
+        };
+        let _ = tray.set_tooltip(Some(text));
+    });
+}

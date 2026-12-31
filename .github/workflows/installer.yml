@@ -1,0 +1,96 @@
+name: Instalador
+
+on:
+  push:
+    branches: [app]
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: instalador-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TARGET_DIR: C:\t
+  CARGO_TERM_COLOR: never
+  VULKAN_VERSION: 1.4.321.1
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-directories: C:\t
+      - name: Vulkan SDK
+        run: |
+          curl.exe -sS -o "$env:RUNNER_TEMP\vulkan.exe" -L "https://sdk.lunarg.com/sdk/download/$env:VULKAN_VERSION/windows/vulkan_sdk.exe"
+          & "$env:RUNNER_TEMP\vulkan.exe" --accept-licenses --default-answer --confirm-command install | Out-Null
+          Add-Content $env:GITHUB_ENV "VULKAN_SDK=C:\VulkanSDK\$env:VULKAN_VERSION"
+          Add-Content $env:GITHUB_PATH "C:\VulkanSDK\$env:VULKAN_VERSION\bin"
+      - name: Motor y puente del navegador
+        shell: bash
+        run: |
+          out="$PWD/apps/desktop/src-tauri/engine"
+          mkdir -p "$out"
+          ENGINE_LIBS_DIR="$(cygpath -w "$out")" cargo build --locked --release -p engine --features gpu
+          cargo build --locked --release -p native-host -p transcriber-cli
+          cp /c/t/release/transcriber-engine.exe /c/t/release/transcriber-bridge.exe "$out"
+          cp /c/t/release/sherpa-onnx-c-api.dll /c/t/release/onnxruntime*.dll "$out"
+          ls -la "$out"
+      - name: Ventana e instalador
+        working-directory: apps/desktop
+        run: |
+          npm ci
+          npx tauri build --bundles nsis
+      - uses: actions/cache@v4
+        with:
+          path: modelos
+          key: modelos-ligeros-1
+      - name: Instalar y transcribir con lo instalado
+        shell: bash
+        run: |
+          setup=$(ls /c/t/release/bundle/nsis/*.exe)
+          ls -la "$setup"
+          MSYS_NO_PATHCONV=1 "$setup" /S
+          dir="$LOCALAPPDATA/Transcriptor local"
+          ls -la "$dir"
+          curl -sSLo es.wav https://raw.githubusercontent.com/handy-computer/transcribe.cpp/fcdf11c/samples/fleurs-es.wav
+          C:/t/release/transcriber-cli.exe es.wav --ligero --modelos modelos --motor "$dir/transcriber-engine.exe" --srt | tee salida.srt
+          grep -q -- "-->" salida.srt
+      - name: Abrir la app instalada
+        run: |
+          $app = Start-Process "$env:LOCALAPPDATA\Transcriptor local\transcriptor-local.exe" -PassThru
+          Start-Sleep 20
+          if ($app.HasExited) { throw "la app se cerro con codigo $($app.ExitCode)" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $size = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $image = New-Object System.Drawing.Bitmap $size.Width, $size.Height
+          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen(0, 0, 0, 0, $image.Size)
+          $image.Save("$PWD\ventana.png")
+          Get-Process | Where-Object { $_.Path -like "*Transcriptor local*" } | Format-Table Name, WorkingSet64
+          Get-ChildItem "$env:LOCALAPPDATA\io.github.bravemilio15.transcriptor-local" | Format-Table Name, Length
+          Stop-Process $app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: instalador
+          path: |
+            C:\t\release\bundle\nsis\*.exe
+            ventana.png
+      - name: Publicar la version
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh release create "$GITHUB_REF_NAME" /c/t/release/bundle/nsis/*.exe --title "$GITHUB_REF_NAME" --generate-notes

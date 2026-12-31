@@ -28,7 +28,7 @@ fn fail(e: impl std::fmt::Display) -> Error {
 
 fn com() {
     // Repetirlo en el mismo hilo no hace daño.
-    let _ = wasapi::initialize_mta();
+    let _ = windows_core::init_mta();
 }
 
 pub struct WindowsCatalog {
@@ -208,11 +208,11 @@ fn capture(
 ) -> std::result::Result<(), wasapi::WasapiError> {
     com();
     let mut client = client()?;
-    let format = WaveFormat::new(32, 32, &SampleType::Float, rate, channels, None);
+    let format = WaveFormat::new(32, 32, SampleType::Float, rate, channels, None);
     client.initialize_client(
         &format,
-        &Direction::Capture,
-        &StreamMode::EventsShared {
+        Direction::Capture,
+        StreamMode::EventsShared {
             autoconvert: true,
             buffer_duration_hns: 0,
         },

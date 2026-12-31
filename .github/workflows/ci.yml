@@ -28,6 +28,12 @@ jobs:
           cache-directories: C:\t
       - name: Pruebas
         run: cargo test --locked
+      - name: Descarga de modelos
+        run: cargo test --locked -p model-store -- --ignored
+      - name: Revision del codigo
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
       - name: Motor y linea de comandos
         run: cargo build --locked --release -p engine -p transcriber-cli
       - uses: actions/cache@v4
@@ -50,3 +56,19 @@ jobs:
           path: |
             salida.srt
             varias.txt
+
+  interfaz:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build

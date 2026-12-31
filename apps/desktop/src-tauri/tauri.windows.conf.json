@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "resources": {
+      "engine/": "./",
+      "../../extension/": "extension/",
+      "../../../THIRD-PARTY.md": "THIRD-PARTY.md"
+    }
+  }
+}

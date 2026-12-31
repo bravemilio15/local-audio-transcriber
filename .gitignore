@@ -63,3 +63,7 @@ states/
 # Phase 0 downloads and results
 benchmarks/fase0/datos/
 benchmarks/fase0/resultados/
+
+# Built for the installer
+apps/desktop/src-tauri/engine/
+apps/desktop/src-tauri/gen/
