@@ -17,6 +17,8 @@ pub const MAX_RESTARTS: u32 = 2;
 const HELD_CUTS: usize = 20;
 /// Se avisa si no se oye nada durante este tiempo.
 const SILENT_MS: u64 = 60_000;
+/// La fuente se consulta sin parar: un hueco mayor solo aparece si la PC se suspendió.
+const MAX_GAP: usize = 10 * domain::SAMPLE_RATE;
 const LOW_DISK: u64 = 500_000_000;
 const NO_DISK: u64 = 50_000_000;
 
@@ -396,6 +398,11 @@ impl Clock {
         let running = if self.paused { Duration::ZERO } else { self.since.elapsed() };
         (self.before + running).as_millis() as u64
     }
+    /// Vuelve al tiempo grabado: la PC estuvo suspendida y ese rato no existe.
+    fn rewind(&mut self, ms: u64) {
+        self.since = Instant::now();
+        self.before = Duration::from_millis(ms);
+    }
 }
 
 fn capture(
@@ -454,7 +461,9 @@ fn capture(
                 *slot = slot.max(peak);
                 if live {
                     let gap = t.time.gap(clock.ms(), pcm.len());
-                    if gap > 0 {
+                    if gap > MAX_GAP {
+                        clock.rewind(samples_to_ms(t.time.samples));
+                    } else if gap > 0 {
                         t.accept(&vec![0.0; gap], queue, session)?;
                     }
                 }

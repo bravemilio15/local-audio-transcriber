@@ -376,6 +376,30 @@ fn si_falta_un_modelo_usa_el_otro_y_no_lo_cambia_despues() {
     );
 }
 
+/// Una fuente que se queda trabada, como cuando la PC se suspende.
+struct Stuck(u32);
+impl AudioSource for Stuck {
+    fn next(&mut self) -> Result<Block> {
+        self.0 += 1;
+        match self.0 {
+            1 => std::thread::sleep(std::time::Duration::from_millis(11_000)),
+            5 => return Ok(Block::End),
+            _ => {}
+        }
+        Ok(Block::Audio(vec![0.1; 1600]))
+    }
+    fn live(&self) -> bool {
+        true
+    }
+}
+
+#[test]
+fn suspender_la_pc_no_llena_la_sesion_de_silencio() {
+    let o = go(Box::new(Stuck(0)), None, 0, &Controls::default());
+    let (_, duration, _) = o.repo.finished.lock().unwrap().unwrap();
+    assert!(duration < 1000, "{duration}");
+}
+
 #[test]
 fn titulos() {
     assert_eq!(title_from_file(r"C:\a\Nota de voz.ogg"), "Nota de voz");
