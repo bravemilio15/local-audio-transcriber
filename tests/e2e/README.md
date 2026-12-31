@@ -13,4 +13,6 @@ cargo build -p desktop --features custom-protocol
 xvfb-run dbus-run-session -- bash -c 'echo -n x | gnome-keyring-daemon --unlock --components=secrets && python3 tests/e2e/run.py'
 ```
 
-No cubre la captura de audio de Windows ni la calidad del texto.
+En Windows, [`installed.py`](installed.py) hace un recorrido parecido con la app ya instalada y el modelo ligero real. Lo ejecuta el flujo del instalador.
+
+Ninguna de las dos cubre la captura de audio de otra app.

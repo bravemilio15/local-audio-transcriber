@@ -3,7 +3,7 @@ name: Instalador
 on:
   push:
     branches: [app]
-    paths-ignore: ['**.md', 'docs/**', 'specs/**', 'benchmarks/**', 'tests/**']
+    paths-ignore: ['**.md', 'docs/**', 'specs/**', 'benchmarks/**', 'tests/fixtures/**']
     tags: ["v*"]
   workflow_dispatch:
 
@@ -75,19 +75,11 @@ jobs:
           curl -sSLo es.wav https://raw.githubusercontent.com/handy-computer/transcribe.cpp/fcdf11c/samples/fleurs-es.wav
           C:/t/release/transcriber-cli.exe es.wav --ligero --modelos modelos --motor "$dir/transcriber-engine.exe" --srt | tee salida.srt
           grep -q -- "-->" salida.srt
-      - name: Abrir la app instalada
+      - name: Usar la app instalada
+        shell: bash
         run: |
-          $app = Start-Process "$env:LOCALAPPDATA\Transcriptor local\transcriptor-local.exe" -PassThru
-          Start-Sleep 20
-          if ($app.HasExited) { throw "la app se cerro con codigo $($app.ExitCode)" }
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $size = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $image = New-Object System.Drawing.Bitmap $size.Width, $size.Height
-          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen(0, 0, 0, 0, $image.Size)
-          $image.Save("$PWD\ventana.png")
-          Get-Process | Where-Object { $_.Path -like "*Transcriptor local*" } | Format-Table Name, WorkingSet64
-          Get-ChildItem "$env:LOCALAPPDATA\io.github.bravemilio15.transcriptor-local" | Format-Table Name, Length
-          Stop-Process $app
+          [ -x "$HOME/.cargo/bin/tauri-driver.exe" ] || (unset CARGO_TARGET_DIR; cargo install tauri-driver --locked)
+          PYTHONUTF8=1 python tests/e2e/installed.py modelos es.wav ventana.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
