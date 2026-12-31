@@ -105,6 +105,12 @@ Los audios que llegan de fuera (Abrir con, clic derecho, soltar, pegar) entran e
 
 WhatsApp y otras apps suenan desde un proceso de Edge (WebView2) que Windows no incluye al capturar la app: entrega silencio, sin error. Por eso se compara lo capturado con el medidor de volumen de la app y, si hace falta, se pasa al proceso que suena.
 
+## Bolita flotante
+
+Son dos ventanas de la misma app: la bolita, que nunca toma el teclado, y el panel, que se crea al acercar el cursor y se descarta al minuto de cerrarlo. [`ball.rs`](../apps/desktop/src-tauri/src/ball.rs) mueve la bolita, la pega a los lados y deja pasar los clics fuera de su círculo. La página solo dibuja y, en reposo, deja de hacerlo.
+
+Los logos se piden a Windows por programa ([`logo.rs`](../crates/adapters/capture-windows/src/logo.rs)); no se incluye ninguno en el repositorio.
+
 ## Dos pistas: la app y el micrófono
 
 El micrófono se guarda en una pista aparte, nunca mezclado con la app. Así:

@@ -18,6 +18,12 @@ Estado: primera versión, en pruebas. Funciona en Windows 11; Linux está pendie
 
 Va mejor con una tarjeta gráfica de 6 GB o más. Sin ella usa un modelo más ligero.
 
+## La bolita
+
+Queda sobre las demás ventanas para grabar sin abrir la app: un clic, eliges qué escuchar y **Grabar**. Late con el sonido mientras graba; otro clic pausa o termina.
+
+Arrástrala a donde quieras: se pega a los lados y ahí se esconde a medias. También puedes soltarle un audio. En **Ajustes** se elige si se ve siempre, solo al grabar o nunca, y si sale al compartir pantalla. No se ve sobre juegos en pantalla completa exclusiva.
+
 ## Enviarle un audio
 
 - **Abrir con**, desde WhatsApp, Telegram, el Explorador o cualquier app que tenga esa opción.

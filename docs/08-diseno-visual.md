@@ -86,6 +86,25 @@ Trazo redondeado, en SVG. **Nunca se usan emojis ni símbolos de texto.** Cada m
 | Aviso | Triángulo relleno con exclamación |
 | Duda | Círculo sin relleno con exclamación; al tocarlo se abre la explicación |
 
+## Bolita flotante
+
+Mide 56 px, y 50 en reposo. Usa la misma esfera, con un símbolo o una marca por estado.
+
+| Estado | Color | Marca | Movimiento |
+|---|---|---|---|
+| Reposo | Azul, algo transparente | | Quieta |
+| Cursor encima | Azul | | Crece y se mueve |
+| Agarrada | Azul | | Se estira como una gota |
+| Escondida | Azul, más transparente | | Asoma la mitad |
+| Preparando | Azul | | Se llena |
+| Escuchando | Azul | Punto rojo y hora | Sigue el volumen, con ondas |
+| Sin sonido | Gris | Altavoz tachado | Casi quieta |
+| En pausa | Gris | Dos barras y hora | Quieta |
+| Soltar un audio | Azul | Flecha y borde a trazos | Se abre |
+| Procesando | Azul | Arco | Rápida |
+| Guardado | Verde | Visto | Doce segundos y vuelve a reposo |
+| Error | Rojo | Equis | Quieta |
+
 ## Colores por estado
 
 | Elemento | Estado | Claro | Oscuro |
