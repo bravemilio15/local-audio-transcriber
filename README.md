@@ -4,7 +4,7 @@ Pasa a texto lo que suena en tu PC, en español y sin subir nada a internet.
 
 - Escucha **una sola app** (Discord, el navegador, un reproductor) aunque suene otra cosa a la vez.
 - Escucha **una sola pestaña**, con la extensión para Edge, Chrome o Brave.
-- Lee notas de voz de WhatsApp, audios y videos de hasta varias horas.
+- Lee notas de voz de WhatsApp, audios y videos de hasta varias horas, uno o varios seguidos.
 - Separa hasta ocho personas, incluye tu micrófono aparte y marca música y otros sonidos.
 - Guarda el historial cifrado, con búsqueda, correcciones y exportación a TXT y SRT.
 
@@ -17,6 +17,15 @@ Estado: primera versión, en pruebas. Funciona en Windows 11; Linux está pendie
 3. La primera vez, la app descarga los modelos (0,7 GB, o 3 GB con tarjeta gráfica dedicada). Después funciona sin internet.
 
 Va mejor con una tarjeta gráfica de 6 GB o más. Sin ella usa un modelo más ligero.
+
+## Enviarle un audio
+
+- **Abrir con**, desde WhatsApp, Telegram, el Explorador o cualquier app que tenga esa opción.
+- Clic derecho en el archivo, **Transcribir**. En Windows 11 está en **Mostrar más opciones**, igual que **Enviar a**.
+- Copiar el audio y pegarlo en la ventana con Ctrl+V.
+- Arrastrarlo a la ventana, o elegirlo desde ella.
+
+Si hay algo en marcha, los audios esperan su turno. El programa con el que ya abres tu música no cambia.
 
 ## Privacidad
 

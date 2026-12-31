@@ -104,4 +104,12 @@ mod tests {
         assert_eq!(files(args, Path::new("/casa")), [PathBuf::from("/casa/nota 1.ogg"), "/otra/nota.mp3".into()]);
         assert!(files(["app.exe".into()], Path::new("/casa")).is_empty());
     }
+
+    /// El instalador no puede leer la lista de Rust: aquí se comprueba que coincidan.
+    #[test]
+    fn el_instalador_registra_todos_los_formatos() {
+        let script = include_str!("../installer.nsh");
+        let registered: Vec<_> = script.lines().filter_map(|l| l.trim().strip_prefix("!insertmacro ${Accion} ")).collect();
+        assert_eq!(registered, media_files::EXTENSIONS);
+    }
 }
