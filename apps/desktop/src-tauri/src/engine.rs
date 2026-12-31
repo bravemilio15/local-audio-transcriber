@@ -11,7 +11,8 @@ use tauri::Manager;
 use crate::state::AppState;
 
 /// Tiempo sin uso tras el que se cierra el motor y se libera la GPU.
-const IDLE: Duration = Duration::from_secs(180);
+/// Corto, para devolver pronto la memoria; no cero, porque entre dos audios seguidos se volvería a cargar.
+const IDLE: Duration = Duration::from_secs(10);
 
 /// El motor compartido. Se bloquea en cada pedido, no durante toda la sesión:
 /// así la captura empieza aunque el modelo todavía se esté cargando.
@@ -76,7 +77,7 @@ pub fn release_when_idle(app: tauri::AppHandle) {
     std::thread::spawn(move || {
         let mut checked = Instant::now();
         loop {
-            std::thread::sleep(Duration::from_secs(30));
+            std::thread::sleep(Duration::from_secs(5));
             let state = app.state::<AppState>();
             if checked.elapsed() > Duration::from_secs(3600) {
                 checked = Instant::now();

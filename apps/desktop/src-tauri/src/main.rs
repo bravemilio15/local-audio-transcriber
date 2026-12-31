@@ -113,6 +113,9 @@ fn main() {
                 app.exit(0);
             } else {
                 api.prevent_close();
+                if !state.busy() {
+                    state.engine.release();
+                }
                 if let Some(w) = app.get_webview_window("main") {
                     let _ = w.destroy();
                 }
