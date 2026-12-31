@@ -86,6 +86,11 @@ def click(text, kinds=("Button", "RadioButton"), title=TITLE):
     for _ in range(20):
         for e in elements(title):
             if e.element_info.control_type in kinds and text in (e.element_info.name or ""):
+                try:
+                    e.iface_scroll_item.ScrollIntoView()  # puede estar más abajo
+                    time.sleep(0.3)
+                except Exception:  # los botones de Windows no lo tienen
+                    pass
                 e.click_input()
                 return
         time.sleep(0.5)
