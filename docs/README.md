@@ -1,6 +1,6 @@
 # Documentación
 
-Aplicación de escritorio que convierte audio en texto en español, en local y sin nube, para Windows 11 y Ubuntu/Pop!_OS.
+Aplicación de escritorio que convierte audio en texto en español, en local y sin nube. Primero para Windows 11; Ubuntu/Pop!_OS queda pendiente.
 
 | Documento | Contenido |
 |---|---|
@@ -10,7 +10,10 @@ Aplicación de escritorio que convierte audio en texto en español, en local y s
 | [04-pruebas.md](04-pruebas.md) | Tipos de prueba, metas y cuándo corre cada una |
 | [05-hoja-de-ruta.md](05-hoja-de-ruta.md) | Fases, riesgos y decisiones pendientes |
 | [06-referencias.md](06-referencias.md) | Artículos, fichas y nivel de evidencia |
+| [07-privacidad.md](07-privacidad.md) | Cifrado, audio guardado y sesiones de horas |
 | [../specs/session](../specs/session/README.md) | Modelo formal del ciclo de una sesión (TLA+) |
+
+Licencia: [MIT](../LICENSE).
 
 Estado: diseño. Todavía no hay código de la aplicación. Las cifras marcadas como *meta* o *estimación* no se han medido en este proyecto.
 

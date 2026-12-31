@@ -31,6 +31,9 @@ transcribe.cpp, sherpa-onnx, Symphonia y symphonia-opus. Se apoyan en su documen
 - [WASAPI: captura por proceso](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/applicationloopbackaudio-sample/)
 - [Chrome: tabCapture](https://developer.chrome.com/docs/extensions/reference/api/tabCapture)
 - [Chrome: native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)
+- [SQLCipher](https://www.zetetic.net/sqlcipher/)
+- [rusqlite](https://github.com/rusqlite/rusqlite)
+- [keyring](https://docs.rs/keyring)
 - [Tauri: problemas gráficos en Linux](https://v2.tauri.app/develop/debug/linux-graphics/)
 
 ## Vacíos de evidencia

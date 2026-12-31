@@ -34,9 +34,11 @@ local-audio-transcriber/
 │   ├── application/           # Casos de uso y puertos
 │   ├── adapters/
 │   │   ├── capture-windows/   # WASAPI
-│   │   ├── capture-linux/     # PipeWire
+│   │   ├── capture-linux/     # PipeWire (pendiente)
 │   │   ├── media-files/       # Symphonia
-│   │   ├── storage-sqlite/
+│   │   ├── storage-sqlite/    # SQLCipher
+│   │   ├── audio-store/       # Bloques Opus cifrados
+│   │   ├── key-store/         # Clave en el sistema
 │   │   ├── model-store/       # Descarga y verificación de modelos
 │   │   └── engine-client/     # Habla con el motor
 │   ├── protocol/              # Mensajes entre app, motor y puente
@@ -73,9 +75,11 @@ De la app:
 
 | Puerto | Qué pide | Adaptadores |
 |---|---|---|
-| `AudioSource` | Bloques de audio a 16 kHz mono | Windows, Linux, archivo, pestaña |
+| `AudioSource` | Bloques de audio a 16 kHz mono | Windows, archivo, pestaña; Linux pendiente |
 | `TranscriptionEngine` | Audio → segmentos | `engine-client` |
-| `TranscriptRepository` | Guardar, leer y buscar | SQLite |
+| `TranscriptRepository` | Guardar, leer y buscar | SQLite cifrado |
+| `AudioStore` | Escribir, leer y borrar bloques de audio | Archivos Opus cifrados |
+| `KeyStore` | Crear, leer y restaurar la clave | Almacén del sistema |
 | `ModelStore` | Descargar y verificar modelos | Disco y red |
 
 Del motor: `SpeechToText`, `Diarizer`, `VoiceDetector` y `SoundTagger`.
@@ -94,8 +98,9 @@ La exportación a TXT y SRT no es un puerto: es una función pura del dominio.
 
 1. Al **elegir** la fuente empieza a cargarse el modelo, no al pulsar "Iniciar".
 2. El audio capturado queda en espera si el modelo aún no está listo.
-3. Cada bloque se transcribe y se guarda; solo entonces se descarta su audio.
-4. Al detener, se procesa lo pendiente y se ejecutan personas y sonidos.
+3. Cada bloque de audio se escribe cifrado, se transcribe y se guarda su texto.
+4. Al detener, se procesa lo pendiente y se ejecutan personas y sonidos sobre el audio guardado.
+5. Al terminar, el audio se borra, salvo que el usuario haya elegido conservarlo.
 
 ## Estados de una sesión
 

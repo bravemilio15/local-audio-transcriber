@@ -15,7 +15,8 @@
 | Interfaz | Componentes y pantallas | Vitest | 2 |
 | Fallos | Motor caído, sin VRAM, archivo dañado | Rust | 2 |
 | Extremo a extremo | La app real | WebdriverIO | 2 |
-| Resistencia | 4 horas seguidas | Script propio | 3 |
+| Cifrado | Archivos ilegibles sin la clave; recuperación con el código | Rust | 2 |
+| Resistencia | 4 horas seguidas; 12 antes de cada versión | Script propio | 3 |
 | Extensión | Tomar una pestaña entre tres | Playwright | 6 |
 | Fuzzing | Audios malformados | cargo-fuzz | 7 |
 | Mutación | Si las pruebas detectan errores | cargo-mutants | 7 |
@@ -70,7 +71,7 @@ Son valores iniciales; se ajustan con mediciones reales.
 | Momento | Pruebas |
 |---|---|
 | Cada commit | Formato, clippy, unitarias y propiedades |
-| Cada PR | Lo anterior, integración, interfaz, contrato y TLA+, en Windows y Ubuntu |
+| Cada PR | Lo anterior, integración, interfaz, contrato y TLA+, en Windows. Ubuntu se agrega cuando se retome Linux |
 | Antes de cada versión, en la PC con GPU | Calidad, rendimiento, resistencia y captura real |
 | Semanal | Mutación y fuzzing |
 

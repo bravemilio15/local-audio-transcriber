@@ -15,12 +15,14 @@
 | Música y sonidos | CED-Tiny | YAMNet |
 | Ejecución de VAD y sonidos | sherpa-onnx | — |
 | Audio por app, Windows | WASAPI process loopback | — |
-| Audio por app, Linux | PipeWire | — |
+| Audio por app, Linux (pendiente) | PipeWire | — |
 | Lectura de archivos | Symphonia + symphonia-opus | FFmpeg, si está instalado |
-| Historial | SQLite con búsqueda de texto | — |
+| Historial | SQLite con búsqueda de texto, cifrado con SQLCipher | — |
+| Audio guardado | Opus cifrado con XChaCha20-Poly1305 | AES-256-GCM |
+| Clave de cifrado | Almacén de credenciales del sistema (`keyring`) | — |
 | Extensión | TypeScript, Manifest V3, `tabCapture` | — |
 | Puente con la extensión | Native messaging | — |
-| Instaladores | `.exe` y `.deb` | AppImage |
+| Instaladores | `.exe`; `.deb` pendiente | AppImage |
 
 ## Modelos
 
@@ -50,6 +52,8 @@ La VRAM de Cohere Q8 se **estima** en 3 a 4 GB; falta medirla.
 
 **SQLite.** Archivo único, búsqueda de texto incluida y amplio uso [3]. redb y Turso se descartaron: el primero no busca texto y el segundo está en beta y suma unos 16 MB.
 
+**SQLCipher.** Cifra el archivo completo, incluido el índice de búsqueda, sin cambiar las consultas. Su fabricante estima entre 5 y 15 % de sobrecarga; falta medirla aquí. Detalles en [07-privacidad.md](07-privacidad.md).
+
 **Symphonia.** Rust puro; evita incluir FFmpeg. symphonia-opus es muy reciente: hay que probarlo con notas de voz reales.
 
 ## Descartado
@@ -63,8 +67,8 @@ La VRAM de Cohere Q8 se **estima** en 3 a 4 GB; falta medirla.
 | WebSocket local para la extensión | Abre un puerto; el puente nativo no |
 | k6 | Es para carga de servidores y aquí no hay ninguno |
 
-## Riesgo principal de la interfaz
+## Riesgo de la interfaz en Linux
 
-En Linux con NVIDIA, WebKitGTK puede mostrar la ventana en blanco. El arreglo conocido (`WEBKIT_DISABLE_DMABUF_RENDERER=1`) puede volverla más lenta. Se prueba en Pop!_OS antes de construir la interfaz; si no va fluida, se cambia a Slint. Slint, a su vez, no acepta archivos arrastrados en Wayland.
+En Linux con NVIDIA, WebKitGTK puede mostrar la ventana en blanco. El arreglo conocido (`WEBKIT_DISABLE_DMABUF_RENDERER=1`) puede volverla más lenta. Se prueba cuando se retome Linux; si no va fluida, se evalúa Slint. Posponerlo tiene un costo: cambiar de interfaz con la app ya hecha obliga a rehacer las pantallas. Slint, a su vez, no acepta archivos arrastrados en Wayland.
 
 Los números entre corchetes remiten a [06-referencias.md](06-referencias.md).

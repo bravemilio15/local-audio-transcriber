@@ -4,6 +4,10 @@
 
 Pasar a texto el audio de una fuente concreta (una app, una pestaña o un archivo) sin mezclarla con lo demás que suena en la PC y sin subir nada a internet.
 
+## Para quién
+
+Principalmente para su autor. Se construye de modo que cualquier persona pueda instalarla y usarla, por eso el código es abierto (MIT) y no asume una configuración particular.
+
 ## Requisitos funcionales
 
 | ID | Requisito |
@@ -19,6 +23,7 @@ Pasar a texto el audio de una fuente concreta (una app, una pestaña o un archiv
 | RF-09 | Exportar a TXT y SRT |
 | RF-10 | Seguir en segundo plano desde la bandeja del sistema |
 | RF-11 | Descargar los modelos en el primer uso y verificar su integridad |
+| RF-12 | Guardar, si el usuario quiere, el audio escuchado y volver a oírlo desde el texto |
 
 ## Requisitos no funcionales
 
@@ -27,7 +32,9 @@ Pasar a texto el audio de una fuente concreta (una app, una pestaña o un archiv
 | RNF-01 | El audio y el texto no salen del equipo |
 | RNF-02 | Una caída del motor de IA no cierra la app ni pierde audio pendiente |
 | RNF-03 | En segundo plano y sin uso, no se ocupa VRAM |
-| RNF-04 | La app funciona en Windows 11 y en Ubuntu/Pop!_OS con PipeWire |
+| RNF-04 | La app funciona en Windows 11. Ubuntu/Pop!_OS con PipeWire queda pendiente |
+| RNF-05 | El texto y el audio guardados están cifrados y solo se leen dentro de la app |
+| RNF-06 | Una sesión o un archivo puede durar horas (meta: 12) sin que crezca la RAM |
 
 ## Metas de rendimiento (por medir)
 
