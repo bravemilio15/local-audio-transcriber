@@ -27,7 +27,7 @@ Se descargan en el primer uso desde Hugging Face; no van dentro del instalador.
 | Symphonia | MPL 2.0 |
 | Opus, Xiph.Org y otros | BSD de 3 cláusulas |
 | RustCrypto (XChaCha20-Poly1305, HKDF, SHA-2) | MIT o Apache 2.0 |
-| wasapi, rubato, interprocess, keyring, ureq | MIT, Apache 2.0 o ambas |
+| wasapi, libpulse-binding, gtk-rs, rubato, interprocess, keyring, ureq | MIT, Apache 2.0 o ambas |
 
 Symphonia se usa sin cambios; su código está en https://github.com/pdeljanov/Symphonia.
 

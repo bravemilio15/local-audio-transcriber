@@ -34,12 +34,21 @@ pub struct AppState {
     pub downloading: Arc<AtomicBool>,
 }
 
+/// Un programa que se instala con la app. En Linux van en su propia carpeta, fuera de `/usr/bin`.
+pub fn companion(app: &AppHandle, name: &str) -> std::result::Result<PathBuf, Box<dyn std::error::Error>> {
+    let beside = std::env::current_exe()?.with_file_name(format!("{name}{}", std::env::consts::EXE_SUFFIX));
+    if beside.exists() || cfg!(windows) {
+        return Ok(beside);
+    }
+    Ok(app.path().resource_dir()?.join(name))
+}
+
 impl AppState {
     pub fn new(app: &AppHandle) -> std::result::Result<Self, Box<dyn std::error::Error>> {
         let dir = app.path().app_local_data_dir()?;
         std::fs::create_dir_all(&dir)?;
         let models = Arc::new(DiskModelStore::new(dir.join("models")));
-        let program = std::env::current_exe()?.with_file_name(format!("transcriber-engine{}", std::env::consts::EXE_SUFFIX));
+        let program = companion(app, "transcriber-engine")?;
         let state = Self {
             keys: SystemKeyStore::new("Transcriptor local"),
             library: RwLock::default(),

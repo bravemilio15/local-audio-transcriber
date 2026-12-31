@@ -560,7 +560,7 @@ fn recovery_code(state: State<AppState>) -> Answer<String> {
 #[tauri::command(async)]
 fn save_recovery_code(state: State<AppState>, path: PathBuf) -> Answer<()> {
     let text = format!(
-        "Transcriptor local: código de recuperación\n\n{}\n\nAbre tu historial si reinstalas Windows o cambias de cuenta. Quien tenga este código y tus archivos puede leerlo: guárdalo fuera de esta PC.\n",
+        "Transcriptor local: código de recuperación\n\n{}\n\nAbre tu historial si reinstalas el sistema o cambias de cuenta. Quien tenga este código y tus archivos puede leerlo: guárdalo fuera de esta PC.\n",
         state.recovery_code()?
     );
     Ok(std::fs::write(path, text).map_err(|e| Error::Storage(e.to_string()))?)
@@ -655,31 +655,48 @@ fn import_models(app: AppHandle, state: State<AppState>, folder: PathBuf) -> Ans
 #[tauri::command(async)]
 fn install_extension(app: AppHandle) -> Answer<()> {
     let folder = app.path().resource_dir().map_err(|e| Error::Other(e.to_string()))?.join("extension");
-    #[cfg(windows)]
     register_host(&app)?;
     app.opener().open_path(folder.to_string_lossy(), None::<&str>)?;
     Ok(())
 }
 
 /// Le dice a cada navegador qué programa puede iniciar la extensión, y solo esa extensión.
-#[cfg(windows)]
 fn register_host(app: &AppHandle) -> Result<()> {
     const NAME: &str = "io.github.bravemilio15.transcriptor_local";
     const EXTENSION: &str = include_str!("../../../extension/id.txt");
     let fail = |e: std::io::Error| Error::Other(format!("no se pudo registrar la extensión: {e}"));
-    let program = std::env::current_exe().map_err(fail)?.with_file_name("transcriber-bridge.exe");
-    let dir = app.path().app_local_data_dir().map_err(|e| Error::Other(e.to_string()))?;
-    let manifest = dir.join("extension-host.json");
+    let program = crate::state::companion(app, "transcriber-bridge").map_err(|e| Error::Other(e.to_string()))?;
     let json = serde_json::json!({
         "name": NAME, "description": "Transcriptor local", "path": program, "type": "stdio",
         "allowed_origins": [format!("chrome-extension://{}/", EXTENSION.trim())],
     });
-    std::fs::write(&manifest, json.to_string()).map_err(fail)?;
+    #[cfg(not(windows))]
+    {
+        let config = app.path().config_dir().map_err(|e| Error::Other(e.to_string()))?;
+        for browser in ["google-chrome", "chromium", "microsoft-edge", "BraveSoftware/Brave-Browser", "vivaldi"] {
+            // Solo los navegadores que la persona usa.
+            if config.join(browser).is_dir() {
+                let hosts = config.join(browser).join("NativeMessagingHosts");
+                std::fs::create_dir_all(&hosts).map_err(fail)?;
+                std::fs::write(hosts.join(format!("{NAME}.json")), json.to_string()).map_err(fail)?;
+            }
+        }
+    }
+    #[cfg(windows)]
+    register_in_windows(app, NAME, &json.to_string()).map_err(fail)?;
+    Ok(())
+}
+
+#[cfg(windows)]
+fn register_in_windows(app: &AppHandle, name: &str, json: &str) -> std::io::Result<()> {
+    let dir = app.path().app_local_data_dir().map_err(std::io::Error::other)?;
+    let manifest = dir.join("extension-host.json");
+    std::fs::write(&manifest, json)?;
     let user = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER);
     // Brave usa la clave de Chrome.
     for browser in [r"Software\Google\Chrome", r"Software\Microsoft\Edge"] {
-        let (key, _) = user.create_subkey(format!(r"{browser}\NativeMessagingHosts\{NAME}")).map_err(fail)?;
-        key.set_value("", &manifest.to_string_lossy().as_ref()).map_err(fail)?;
+        let (key, _) = user.create_subkey(format!(r"{browser}\NativeMessagingHosts\{name}"))?;
+        key.set_value("", &manifest.to_string_lossy().as_ref())?;
     }
     Ok(())
 }
