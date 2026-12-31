@@ -74,12 +74,22 @@
   });
 
   let from: { x: number; y: number; grip: [number, number]; moved: boolean } | null = null;
+  /** Últimos pasos de la mano: al soltarla dicen si la lanzó. */
+  let steps: { t: number; x: number }[] = [];
+  function thrown(now: number) {
+    const last = steps.filter((s) => now - s.t < 130);
+    const time = last.length > 1 ? last.at(-1)!.t - last[0]!.t : 0;
+    // Si la mano se detuvo antes de soltarla, no la lanzó.
+    return time > 0 && now - last.at(-1)!.t < 80 ? ((last.at(-1)!.x - last[0]!.x) / time) * 1000 : 0;
+  }
   function down(e: PointerEvent) {
     if (e.button !== 0) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    steps = [{ t: e.timeStamp, x: e.screenX }];
     from = { x: e.screenX, y: e.screenY, grip: [e.offsetX - 32, e.offsetY - 32], moved: false };
   }
   function move(e: PointerEvent) {
+    if (from) steps = [...steps.slice(-40), { t: e.timeStamp, x: e.screenX }];
     if (!from || from.moved || Math.hypot(e.screenX - from.x, e.screenY - from.y) < 4) return;
     from.moved = true;
     void api.ballGrab(...from.grip);
@@ -87,7 +97,7 @@
   function up(e: PointerEvent) {
     const was = from;
     from = null;
-    if (was?.moved) void api.ballDrop();
+    if (was?.moved) void api.ballDrop(thrown(e.timeStamp));
     else if (was && e.type === 'pointerup') void click();
   }
   function menu(e: MouseEvent) {

@@ -129,7 +129,7 @@ def wall(shots, log):
     mouse.move(ball())
     time.sleep(1)
     start = ball()
-    drag(start, (width - 60, start[1]), 8)
+    drag(start, (width - 60, start[1]), 14)
     mouse.release(coords=(width - 60, start[1]))
     mouse.move((width // 2, 200))
     time.sleep(2)
@@ -144,6 +144,8 @@ def wall(shots, log):
     time.sleep(1.5)
     print(f"  pegada a {stuck}, con el cursor cerca a {near}, al irse a {apart()}")
     assert stuck < 20 < near + 1 and near > stuck + 3 and abs(apart() - stuck) < 3
+    mouse.move((width - 8, y))
+    time.sleep(0.4)
     mouse.click(coords=(width - 8, y))
     time.sleep(0.18)
     shot(shots, "despega")
