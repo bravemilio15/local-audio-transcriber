@@ -70,16 +70,16 @@
     return () => clearTimeout(timer);
   });
 
-  let from: { x: number; y: number; moved: boolean } | null = null;
+  let from: { x: number; y: number; grip: [number, number]; moved: boolean } | null = null;
   function down(e: PointerEvent) {
     if (e.button !== 0) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    from = { x: e.screenX, y: e.screenY, moved: false };
+    from = { x: e.screenX, y: e.screenY, grip: [e.offsetX - 32, e.offsetY - 32], moved: false };
   }
   function move(e: PointerEvent) {
     if (!from || from.moved || Math.hypot(e.screenX - from.x, e.screenY - from.y) < 4) return;
     from.moved = true;
-    void api.ballGrab();
+    void api.ballGrab(...from.grip);
   }
   function up(e: PointerEvent) {
     const was = from;

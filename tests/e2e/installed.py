@@ -104,6 +104,7 @@ def floating(shots, sound):
         click("Terminar")
         wait("Guardado", 90)
         window().close()
+        time.sleep(14)  # deja de mostrar el resultado y vuelve a reposo
 
         before = ball()
         mouse.move(before)

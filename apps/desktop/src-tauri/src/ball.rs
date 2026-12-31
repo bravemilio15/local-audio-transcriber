@@ -358,12 +358,13 @@ pub fn ball_idle(app: AppHandle, idle: bool) {
     state(&app).idle = idle;
 }
 
+/// `x` e `y`: de qué punto la agarran, desde su centro y en unidades lógicas.
 #[tauri::command(async)]
-pub fn ball_grab(app: AppHandle) {
-    let Ok(c) = app.cursor_position() else { return };
+pub fn ball_grab(app: AppHandle, x: f64, y: f64) {
     close(&app);
     let mut s = state(&app);
-    s.held = Some((c.x - s.at.0, c.y - s.at.1));
+    let scale = screen_of(s.at, &s.screens).map_or(1.0, |m| m.scale);
+    s.held = Some((x * scale, y * scale));
     look(&app, &s);
 }
 
