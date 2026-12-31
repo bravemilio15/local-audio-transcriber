@@ -60,3 +60,6 @@ desktop.ini
 # TLA+ checker output
 states/
 *_TTrace_*
+# Phase 0 downloads and results
+benchmarks/fase0/datos/
+benchmarks/fase0/resultados/
