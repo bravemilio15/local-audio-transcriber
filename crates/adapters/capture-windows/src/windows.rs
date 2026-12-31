@@ -113,7 +113,7 @@ impl SourceCatalog for WindowsCatalog {
                 process,
             })
             .collect();
-        apps.sort_by(|a, b| (!a.playing, a.name.to_lowercase()).cmp(&(!b.playing, b.name.to_lowercase())));
+        apps.sort_by_key(|a| (!a.playing, a.name.to_lowercase()));
         Ok(apps)
     }
 
@@ -230,11 +230,7 @@ fn capture(
             reader.read_from_device_to_deque(&mut bytes)?;
         }
         if !bytes.is_empty() {
-            let pcm = bytes
-                .make_contiguous()
-                .chunks_exact(4)
-                .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-                .collect();
+            let pcm = bytes.make_contiguous().as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
             bytes.clear();
             if send.send(Ok(pcm)).is_err() {
                 break;
